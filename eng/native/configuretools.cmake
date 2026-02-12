@@ -104,14 +104,34 @@ endif()
 # This introspection depends on CMAKE_STRINGS, which is why it's in this file instead of configureplatform
 if (CLR_CMAKE_HOST_LINUX)
   execute_process(
+    COMMAND bash -c "if ${CMAKE_STRINGS} \"${CMAKE_SYSROOT}/usr/bin/ldd\" 2>&1 | grep -q musl; then echo musl; elif ${CMAKE_STRINGS} \"${CMAKE_SYSROOT}/usr/bin/ldd\" 2>&1 | grep -qi uclibc; then echo uclibc; fi"
+    OUTPUT_VARIABLE CLR_CMAKE_LINUX_LIBC
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+
+  execute_process(
     COMMAND bash -c "if ${CMAKE_STRINGS} \"${CMAKE_SYSROOT}/usr/bin/ldd\" 2>&1 | grep -q musl; then echo musl; fi"
     OUTPUT_VARIABLE CLR_CMAKE_LINUX_MUSL
     OUTPUT_STRIP_TRAILING_WHITESPACE)
+
+  execute_process(
+    COMMAND bash -c "if ${CMAKE_STRINGS} \"${CMAKE_SYSROOT}/usr/bin/ldd\" 2>&1 | grep -qi uclibc; then echo uclibc; fi"
+    OUTPUT_VARIABLE CLR_CMAKE_LINUX_UCLIBC
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+
+  if(DEFINED ENV{__PortableTargetOS} AND "$ENV{__PortableTargetOS}" STREQUAL "linux-uclibc")
+    set(CLR_CMAKE_LINUX_UCLIBC uclibc)
+  endif()
 
   if(CLR_CMAKE_LINUX_MUSL STREQUAL musl)
     set(CLR_CMAKE_HOST_LINUX_MUSL 1)
     set(CLR_CMAKE_TARGET_UNIX 1)
     set(CLR_CMAKE_TARGET_LINUX 1)
     set(CLR_CMAKE_TARGET_LINUX_MUSL 1)
+  elseif(CLR_CMAKE_LINUX_UCLIBC STREQUAL uclibc)
+    set(CLR_CMAKE_HOST_LINUX_UCLIBC 1)
+    set(CLR_CMAKE_TARGET_UNIX 1)
+    set(CLR_CMAKE_TARGET_LINUX 1)
+    set(CLR_CMAKE_TARGET_LINUX_UCLIBC 1)
   endif()
+
 endif()

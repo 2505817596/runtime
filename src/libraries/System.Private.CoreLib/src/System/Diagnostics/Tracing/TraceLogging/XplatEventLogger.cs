@@ -1,7 +1,6 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -15,10 +14,10 @@ namespace System.Diagnostics.Tracing
     {
         public XplatEventLogger() { }
 
-        private static readonly string s_eventSourceNameFilter = GetClrConfig("EventSourceFilter");
-        private static readonly string s_eventSourceEventFilter = GetClrConfig("EventNameFilter");
+        private static readonly string s_eventSourceNameFilter = string.Empty;
+        private static readonly string s_eventSourceEventFilter = string.Empty;
 
-        private static unsafe string GetClrConfig(string configName) => new string(EventSource_GetClrConfig(configName));
+        private static unsafe string GetClrConfig(string _) => string.Empty;
 
         [LibraryImport(RuntimeHelpers.QCall, StringMarshalling = StringMarshalling.Utf16)]
         private static unsafe partial char* EventSource_GetClrConfig(string configName);
@@ -29,7 +28,9 @@ namespace System.Diagnostics.Tracing
         {
             try
             {
-                if (!initializedPersistentListener && XplatEventLogger.IsEventSourceLoggingEnabled())
+                if (!initializedPersistentListener &&
+                    Environment.GetEnvironmentVariable("DOTNET_ENABLE_XPLAT_EVENTLOGGER") == "1" &&
+                    XplatEventLogger.IsEventSourceLoggingEnabled())
                 {
                     initializedPersistentListener = true;
                     return new XplatEventLogger();
@@ -47,30 +48,43 @@ namespace System.Diagnostics.Tracing
         [LibraryImport(RuntimeHelpers.QCall, StringMarshalling = StringMarshalling.Utf16)]
         private static partial void LogEventSource(int eventID, string? eventName, string eventSourceName, string payload);
 
-        private static readonly List<char> escape_seq = new List<char> { '\b', '\f', '\n', '\r', '\t', '\"', '\\' };
-        private static readonly Dictionary<char, string> seq_mapping = new Dictionary<char, string>()
-        {
-            {'\b', "b"},
-            {'\f', "f"},
-            {'\n', "n"},
-            {'\r', "r"},
-            {'\t', "t"},
-            {'\"', "\\\""},
-            {'\\', "\\\\"}
-        };
-
         private static void MinimalJsonserializer(string payload, ref ValueStringBuilder sb)
         {
             foreach (var elem in payload)
             {
-                if (escape_seq.Contains(elem))
+                switch (elem)
                 {
-                    sb.Append("\\\\");
-                    sb.Append(seq_mapping[elem]);
-                }
-                else
-                {
-                    sb.Append(elem);
+                    case '\b':
+                        sb.Append("\\\\");
+                        sb.Append("b");
+                        break;
+                    case '\f':
+                        sb.Append("\\\\");
+                        sb.Append("f");
+                        break;
+                    case '\n':
+                        sb.Append("\\\\");
+                        sb.Append("n");
+                        break;
+                    case '\r':
+                        sb.Append("\\\\");
+                        sb.Append("r");
+                        break;
+                    case '\t':
+                        sb.Append("\\\\");
+                        sb.Append("t");
+                        break;
+                    case '\"':
+                        sb.Append("\\\\");
+                        sb.Append("\\\"");
+                        break;
+                    case '\\':
+                        sb.Append("\\\\");
+                        sb.Append("\\\\");
+                        break;
+                    default:
+                        sb.Append(elem);
+                        break;
                 }
             }
         }

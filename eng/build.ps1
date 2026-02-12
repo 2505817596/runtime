@@ -7,7 +7,7 @@ Param(
   [string][Alias('f')]$framework,
   [string]$vs,
   [string][Alias('v')]$verbosity = "minimal",
-  [ValidateSet("windows","linux","osx","android","browser","wasi")][string]$os,
+  [ValidateSet("windows","linux","linux-musl","linux-uclibc","linux-bionic","osx","android","browser","wasi")][string]$os,
   [switch]$coverage,
   [string]$testscope,
   [switch]$testnobuild,
@@ -46,7 +46,7 @@ function Get-Help() {
   Write-Host "                                 [Default: Debug]"
   Write-Host "  -librariesConfiguration (-lc)  Libraries build configuration: Debug or Release."
   Write-Host "                                 [Default: Debug]"
-  Write-Host "  -os                            Target operating system: windows, linux, osx, android, wasi or browser."
+  Write-Host "  -os                            Target operating system: windows, linux, linux-musl, linux-uclibc, linux-bionic, osx, android, wasi or browser."
   Write-Host "                                 [Default: Your machine's OS.]"
   Write-Host "  -runtimeConfiguration (-rc)    Runtime build configuration: Debug, Release or Checked."
   Write-Host "                                 Checked is exclusive to the CLR runtime. It is the same as Debug, except code is"
@@ -295,7 +295,13 @@ if ($vs) {
 
   # Respect the TargetOS variable for building non AnyOS libraries
   if ($os) {
-    $env:TARGETOS=$os
+    if ($os -eq "linux-musl" -or $os -eq "linux-uclibc" -or $os -eq "linux-bionic") {
+      $env:TARGETOS="linux"
+      $env:__PortableTargetOS=$os
+    }
+    else {
+      $env:TARGETOS=$os
+    }
   }
 
   # Respect the TargetArchitecture variable for building non AnyCPU libraries
@@ -330,7 +336,15 @@ foreach ($argument in $PSBoundParameters.Keys)
     "librariesConfiguration" { $arguments += " /p:LibrariesConfiguration=$((Get-Culture).TextInfo.ToTitleCase($($PSBoundParameters[$argument])))" }
     "hostConfiguration"      { $arguments += " /p:HostConfiguration=$((Get-Culture).TextInfo.ToTitleCase($($PSBoundParameters[$argument])))" }
     "framework"              { $arguments += " /p:BuildTargetFramework=$($PSBoundParameters[$argument].ToLowerInvariant())" }
-    "os"                     { $arguments += " /p:TargetOS=$($PSBoundParameters[$argument])" }
+    "os"                     {
+                              $passedOs = $PSBoundParameters[$argument]
+                              if ($passedOs -eq "linux-musl" -or $passedOs -eq "linux-uclibc" -or $passedOs -eq "linux-bionic") {
+                                $arguments += " /p:TargetOS=linux /p:__PortableTargetOS=$passedOs"
+                              }
+                              else {
+                                $arguments += " /p:TargetOS=$passedOs"
+                              }
+                             }
     "pack"                   { $arguments += " -pack /p:BuildAllConfigurations=true" }
     "properties"             { $arguments += " " + $properties }
     "verbosity"              { $arguments += " -$argument " + $($PSBoundParameters[$argument]) }

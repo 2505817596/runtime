@@ -329,7 +329,9 @@ CrashInfo::GetDSOInfo()
     Phdr* phdrAddr = reinterpret_cast<Phdr*>(m_auxvValues[AT_PHDR]);
     int phnum = m_auxvValues[AT_PHNUM];
     assert(m_auxvValues[AT_PHENT] == sizeof(Phdr));
+#ifdef PN_XNUM
     assert(phnum != PN_XNUM);
+#endif
     return EnumerateElfInfo(phdrAddr, phnum);
 }
 

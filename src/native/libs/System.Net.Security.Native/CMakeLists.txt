@@ -4,7 +4,9 @@ if(CLR_CMAKE_TARGET_ARCH_WASM)
     message(FATAL_ERROR "Not implemented for WASM")
 endif()
 
-add_compile_options(-Wno-incompatible-pointer-types-discards-qualifiers)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-Wno-incompatible-pointer-types-discards-qualifiers)
+endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/extra_libs.cmake)
 
@@ -14,6 +16,13 @@ append_extra_security_libs(NATIVE_LIBS_EXTRA)
 set(NATIVEGSS_SOURCES
     pal_gssapi.c
 )
+
+if(CLR_CMAKE_TARGET_LINUX_UCLIBC AND NOT HAVE_GSSFW_HEADERS AND NOT HAVE_HEIMDAL_HEADERS)
+    set(NATIVEGSS_SOURCES
+        pal_gssapi_stub.c
+    )
+    message(WARNING "GSSAPI headers were not found for linux-uclibc target. Building System.Net.Security.Native with unavailable GSS stubs.")
+endif()
 
 if (GEN_SHARED_LIB)
     add_library(System.Net.Security.Native

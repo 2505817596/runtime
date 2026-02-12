@@ -75,5 +75,14 @@
     <UnofficialBuildRID Include="linux-musl-riscv64">
       <Platform>riscv64</Platform>
     </UnofficialBuildRID>
+    <UnofficialBuildRID Include="linux-uclibc-arm">
+      <Platform>arm</Platform>
+    </UnofficialBuildRID>
+    <UnofficialBuildRID Include="linux-uclibc-arm64">
+      <Platform>arm64</Platform>
+    </UnofficialBuildRID>
+    <UnofficialBuildRID Include="linux-uclibc-x64">
+      <Platform>x64</Platform>
+    </UnofficialBuildRID>
   </ItemGroup>
 </Project>

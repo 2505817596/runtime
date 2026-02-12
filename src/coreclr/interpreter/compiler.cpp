@@ -4383,8 +4383,9 @@ void InterpCompiler::EmitLoadPointer(intptr_t ptrValue)
     else
     {
         AddIns(INTOP_LDC_I8);
-        m_pLastNewIns->data[0] = (int32_t)(ptrValue & 0xFFFFFFFF);
-        m_pLastNewIns->data[1] = (int32_t)((ptrValue >> 32) & 0xFFFFFFFF);
+        uint64_t ptrBits = static_cast<uint64_t>(static_cast<uintptr_t>(ptrValue));
+        m_pLastNewIns->data[0] = (int32_t)(ptrBits & 0xFFFFFFFF);
+        m_pLastNewIns->data[1] = (int32_t)((ptrBits >> 32) & 0xFFFFFFFF);
         PushStackType(StackTypeI8, NULL);
         m_pLastNewIns->SetDVar(m_pStackPointer[-1].var);
     }

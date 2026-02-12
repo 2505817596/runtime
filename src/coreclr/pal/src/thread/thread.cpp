@@ -1401,7 +1401,14 @@ SetThreadDescription(
                 {
                     int setNameResult = minipal_set_thread_name(pTargetThread->GetPThreadSelf(), nameBuf);
                     (void)setNameResult; // used
+#if defined(TARGET_LINUX_UCLIBC)
+                    if (setNameResult != 0)
+                    {
+                        TRACE("SetThreadDescription: minipal_set_thread_name failed (%d)\n", setNameResult);
+                    }
+#else
                     _ASSERTE(setNameResult == 0);
+#endif
                 }
 
                 free(nameBuf);

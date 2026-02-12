@@ -205,6 +205,9 @@ namespace
 #if defined(TARGET_LINUX_MUSL)
         RID_CURRENT_ARCH_LIST("linux-musl")
         RID_CURRENT_ARCH_LIST("linux")
+#elif defined(TARGET_LINUX_UCLIBC)
+        RID_CURRENT_ARCH_LIST("linux-uclibc")
+        RID_CURRENT_ARCH_LIST("linux")
 #elif !defined(FALLBACK_OS_IS_SAME_AS_TARGET_OS)
         // Covers "linux" and non-linux like "freebsd", "illumos"
         RID_CURRENT_ARCH_LIST(CURRENT_OS_NAME)

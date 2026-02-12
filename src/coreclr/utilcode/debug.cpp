@@ -12,7 +12,7 @@
 #include "ex.h"
 #include "corexcep.h"
 #include <time.h>
-#if defined(HOST_IOS) || defined(HOST_TVOS) || defined(HOST_MACCATALYST) || defined(HOST_ANDROID)
+#if defined(HOST_IOS) || defined(HOST_TVOS) || defined(HOST_MACCATALYST) || defined(HOST_ANDROID) || defined(TARGET_LINUX_UCLIBC)
 #include <sys/time.h>
 #endif
 
@@ -163,14 +163,21 @@ VOID LogAssert(
     STRESS_LOG2(LF_ASSERT, LL_ALWAYS, "ASSERT:%s:%d\n", szFile, iLine);
 
     struct timespec ts;
-#if defined(HOST_IOS) || defined(HOST_TVOS) || defined(HOST_MACCATALYST) || defined(HOST_ANDROID)
-    // timespec_get is only available on iOS 13.0+ and not supported on Android API levels we target, use gettimeofday instead
+#if defined(HOST_IOS) || defined(HOST_TVOS) || defined(HOST_MACCATALYST) || defined(HOST_ANDROID) || defined(TARGET_LINUX_UCLIBC)
+    // timespec_get may be unavailable on some targets (e.g. uClibc), use gettimeofday instead
     struct timeval tv;
     gettimeofday(&tv, nullptr);
     ts.tv_sec = tv.tv_sec;
     ts.tv_nsec = tv.tv_usec * 1000;
 #else
     int ret = timespec_get(&ts, TIME_UTC);
+    if (ret == 0)
+    {
+        struct timeval tv;
+        gettimeofday(&tv, nullptr);
+        ts.tv_sec = tv.tv_sec;
+        ts.tv_nsec = tv.tv_usec * 1000;
+    }
 #endif
 
     struct tm local;

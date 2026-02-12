@@ -14,6 +14,8 @@
 #define PORTABLE_RID_OS "linux-bionic"
 #elif defined(TARGET_LINUX_MUSL)
 #define PORTABLE_RID_OS "linux-musl"
+#elif defined(TARGET_LINUX_UCLIBC)
+#define PORTABLE_RID_OS "linux-uclibc"
 #elif defined(TARGET_LINUX)
 #define PORTABLE_RID_OS "linux"
 #elif defined(TARGET_OSX) && !defined(TARGET_MACCAT)

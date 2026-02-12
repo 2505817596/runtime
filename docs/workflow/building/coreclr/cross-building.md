@@ -17,6 +17,8 @@
 
 This guide will go more in-depth on how to do cross-building across multiple operating systems and architectures. It's worth mentioning this is not an any-to-any scenario. Only the combinations explained here are possible/supported. If/When any other combinations get supported/discovered, this document will get updated accordingly.
 
+For custom libc targets, such as `linux-uclibc`, you typically need to provide your own prebuilt sysroot (`ROOTFS_DIR`) and toolchain.
+
 ## Windows Cross-Building
 
 This section will go over cross-compiling on Windows. Currently, Windows allows you to cross-compile from x64 to basically any other architecture.

@@ -103,6 +103,10 @@ initDistroRidGlobal()
         if "${rootfsDir}/usr/bin/ldd" --version 2>&1 | grep -q musl ||
                 ( [ -n "$STRINGS" ] && "$STRINGS" "${rootfsDir}/usr/bin/ldd" 2>&1 | grep -q musl ); then
             __PortableTargetOS="linux-musl"
+        # Check for uClibc-based distros.
+        elif "${rootfsDir}/usr/bin/ldd" --version 2>&1 | grep -qi uclibc ||
+                ( [ -n "$STRINGS" ] && "$STRINGS" "${rootfsDir}/usr/bin/ldd" 2>&1 | grep -qi uclibc ); then
+            __PortableTargetOS="linux-uclibc"
         fi
     fi
 

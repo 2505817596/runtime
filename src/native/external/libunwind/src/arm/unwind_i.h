@@ -32,6 +32,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  */
 #include "libunwind_i.h"
 
 /* DWARF column numbers for ARM: */
+#ifdef R7
+#undef R7
+#endif
 #define R7      7
 #define SP      13
 #define LR      14

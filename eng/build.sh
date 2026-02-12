@@ -32,7 +32,7 @@ usage()
   echo "                                  [Default: Debug]"
   echo "  --os                            Target operating system: windows, linux, freebsd, osx, maccatalyst, tvos,"
   echo "                                  tvossimulator, ios, iossimulator, android, browser, wasi, netbsd, illumos, solaris"
-  echo "                                  linux-musl, linux-bionic, tizen, or haiku."
+  echo "                                  linux-musl, linux-uclibc, linux-bionic, tizen, or haiku."
   echo "                                  [Default: Your machine's OS.]"
   echo "  --targetrid <rid>               Optional argument that overrides the target rid name."
   echo "  --projects <value>              Project or solution file(s) to build."
@@ -115,6 +115,9 @@ usage()
   echo ""
   echo "* Cross-compile CoreCLR runtime for Linux ARM64 on Release configuration."
   echo "./build.sh clr.runtime -arch arm64 -c release -cross"
+  echo ""
+  echo "* Cross-compile CoreCLR runtime for Linux uClibc ARM on Release configuration."
+  echo "./build.sh clr.runtime -arch arm -os linux-uclibc -c release -cross"
   echo ""
   echo "However, for this example, you need to already have ROOTFS_DIR set up."
   echo "Further information on this can be found here:"
@@ -300,6 +303,10 @@ while [[ $# -gt 0 ]]; do
         linux-musl)
           os="linux"
           __PortableTargetOS=linux-musl
+          ;;
+        linux-uclibc)
+          os="linux"
+          __PortableTargetOS=linux-uclibc
           ;;
         haiku)
           os="haiku" ;;

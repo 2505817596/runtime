@@ -273,6 +273,35 @@
           "linux-x86"
         ]
       },
+      "linux-uclibc": {
+        "#import": [
+          "linux"
+        ]
+      },
+      "linux-uclibc-arm": {
+        "#import": [
+          "linux-uclibc",
+          "linux-arm"
+        ]
+      },
+      "linux-uclibc-arm64": {
+        "#import": [
+          "linux-uclibc",
+          "linux-arm64"
+        ]
+      },
+      "linux-uclibc-x64": {
+        "#import": [
+          "linux-uclibc",
+          "linux-x64"
+        ]
+      },
+      "linux-uclibc-x86": {
+        "#import": [
+          "linux-uclibc",
+          "linux-x86"
+        ]
+      },
       "linux-ppc64le": {
         "#import": [
           "linux",

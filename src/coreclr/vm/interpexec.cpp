@@ -14,7 +14,16 @@
 
 // for numeric_limits
 #include <limits>
+
+#ifdef byte
+#undef byte
+#define CLR_RESTORE_BYTE_MACRO
+#endif
 #include <functional>
+#ifdef CLR_RESTORE_BYTE_MACRO
+#undef CLR_RESTORE_BYTE_MACRO
+#define byte uint8_t
+#endif
 
 #ifdef TARGET_WASM
 // Unused on WASM

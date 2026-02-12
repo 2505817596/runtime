@@ -53,7 +53,13 @@ extern "C" {
 
 #define DN_UNREFERENCED_PARAMETER(expr) (void)(expr)
 
-#define _DN_STATIC_ASSERT(expr) static_assert(expr, "")
+#ifdef __cplusplus
+#define _DN_STATIC_ASSERT(expr) static_assert((expr), "")
+#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
+#define _DN_STATIC_ASSERT(expr) _Static_assert((expr), "")
+#else
+#define _DN_STATIC_ASSERT(expr) typedef char __dn_static_assert_t[(expr) ? 1 : -1]
+#endif
 
 #ifdef _MSC_VER
 #define DN_FORCEINLINE(RET_TYPE) __forceinline RET_TYPE
