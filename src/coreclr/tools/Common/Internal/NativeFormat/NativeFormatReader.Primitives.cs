@@ -8,7 +8,6 @@
 // ---------------------------------------------------------------------------
 
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 
 namespace Internal.NativeFormat
 {
@@ -24,21 +23,35 @@ namespace Internal.NativeFormat
 
         public static ushort ReadUInt16(ref byte* stream)
         {
-            ushort result = Unsafe.ReadUnaligned<ushort>(stream); // Assumes little endian and unaligned access
+            ushort result =
+                (ushort)((uint)stream[0] |
+                ((uint)stream[1] << 8));
             stream += 2;
             return result;
         }
 
         public static uint ReadUInt32(ref byte* stream)
         {
-            uint result = Unsafe.ReadUnaligned<uint>(stream); // Assumes little endian and unaligned access
+            uint result =
+                (uint)stream[0] |
+                ((uint)stream[1] << 8) |
+                ((uint)stream[2] << 16) |
+                ((uint)stream[3] << 24);
             stream += 4;
             return result;
         }
 
         public static ulong ReadUInt64(ref byte* stream)
         {
-            ulong result = Unsafe.ReadUnaligned<ulong>(stream); // Assumes little endian and unaligned access
+            ulong result =
+                (ulong)(uint)stream[0] |
+                ((ulong)(uint)stream[1] << 8) |
+                ((ulong)(uint)stream[2] << 16) |
+                ((ulong)(uint)stream[3] << 24) |
+                ((ulong)(uint)stream[4] << 32) |
+                ((ulong)(uint)stream[5] << 40) |
+                ((ulong)(uint)stream[6] << 48) |
+                ((ulong)(uint)stream[7] << 56);
             stream += 8;
             return result;
         }

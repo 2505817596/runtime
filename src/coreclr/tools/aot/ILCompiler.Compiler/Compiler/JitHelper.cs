@@ -130,10 +130,30 @@ namespace ILCompiler
                     break;
 
                 case ReadyToRunHelper.NewMultiDimArr:
-                    methodDesc = context.GetCoreLibEntryPoint("System"u8, "Array"u8, "Ctor"u8, null);
+                    {
+                        DefType arrayType = context.SystemModule.GetKnownType("System"u8, "Array"u8);
+                        try
+                        {
+                            methodDesc = arrayType.GetKnownMethod("Ctor"u8, null);
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            methodDesc = arrayType.GetKnownMethod(".ctor"u8, null);
+                        }
+                    }
                     break;
                 case ReadyToRunHelper.NewMultiDimArrRare:
-                    methodDesc = context.GetCoreLibEntryPoint("System"u8, "Array"u8, "CtorRare"u8, null);
+                    {
+                        DefType arrayType = context.SystemModule.GetKnownType("System"u8, "Array"u8);
+                        try
+                        {
+                            methodDesc = arrayType.GetKnownMethod("CtorRare"u8, null);
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            methodDesc = arrayType.GetKnownMethod(".ctor"u8, null);
+                        }
+                    }
                     break;
 
                 case ReadyToRunHelper.NewArray:
@@ -164,7 +184,17 @@ namespace ILCompiler
                     break;
 
                 case ReadyToRunHelper.GetRuntimeTypeHandle:
-                    methodDesc = context.GetCoreLibEntryPoint("System"u8, "RuntimeTypeHandle"u8, "GetRuntimeTypeHandleFromMethodTable"u8, null);
+                    {
+                        DefType runtimeTypeHandle = context.SystemModule.GetKnownType("System"u8, "RuntimeTypeHandle"u8);
+                        try
+                        {
+                            methodDesc = runtimeTypeHandle.GetKnownMethod("GetRuntimeTypeHandleFromMethodTable"u8, null);
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            methodDesc = runtimeTypeHandle.GetKnownMethod("FromIntPtr"u8, null);
+                        }
+                    }
                     break;
                 case ReadyToRunHelper.GetRuntimeType:
                     methodDesc = context.GetCoreLibEntryPoint("System"u8, "Type"u8, "GetTypeFromMethodTable"u8, null);

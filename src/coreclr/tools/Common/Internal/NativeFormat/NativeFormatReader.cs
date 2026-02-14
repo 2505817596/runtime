@@ -16,6 +16,10 @@ namespace Internal.NativeFormat
     {
         public static void ThrowBadImageFormatException()
         {
+#if TARGET_MIPS
+            if (Environment.GetEnvironmentVariable("DOTNET_MIPS_LENIENT_METADATA") == "1")
+                return;
+#endif
             Debug.Assert(false);
             throw new BadImageFormatException();
         }
@@ -255,6 +259,10 @@ namespace Internal.NativeFormat
 
         public static void ThrowBadImageFormatException()
         {
+#if TARGET_MIPS
+            if (Environment.GetEnvironmentVariable("DOTNET_MIPS_LENIENT_METADATA") == "1")
+                return;
+#endif
             Debug.Assert(false);
             throw new BadImageFormatException();
         }

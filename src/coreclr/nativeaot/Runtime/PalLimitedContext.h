@@ -47,6 +47,41 @@ struct PAL_LIMITED_CONTEXT
     void SetIp(uintptr_t ip) { IP = ip; }
     void SetSp(uintptr_t sp) { SP = sp; }
 
+#elif defined(TARGET_MIPS)
+    // MIPS O32 mapping used by NativeAOT portable runtime glue:
+    // R0..R3  -> a0..a3
+    // R4..R10 -> s0..s6
+    // R11     -> s8/fp
+    // R12     -> s7
+    // LR      -> ra
+    uintptr_t  R0;
+    uintptr_t  R1;
+    uintptr_t  R2;
+    uintptr_t  R3;
+    uintptr_t  R4;
+    uintptr_t  R5;
+    uintptr_t  R6;
+    uintptr_t  R7;
+    uintptr_t  R8;
+    uintptr_t  R9;
+    uintptr_t  R10;
+    uintptr_t  R11;
+    uintptr_t  R12;
+
+    uintptr_t  IP;
+    uintptr_t  SP;
+    uintptr_t  LR;
+
+    // Preserved FP registers (kept for parity with other PAL_LIMITED_CONTEXT targets).
+    uint64_t   F[8];
+
+    uintptr_t GetIp() const { return IP; }
+    uintptr_t GetSp() const { return SP; }
+    uintptr_t GetFp() const { return R11; }
+    uintptr_t GetLr() const { return LR; }
+    void SetIp(uintptr_t ip) { IP = ip; }
+    void SetSp(uintptr_t sp) { SP = sp; }
+
 #elif defined(TARGET_ARM64)
     uintptr_t  FP;
     uintptr_t  LR;

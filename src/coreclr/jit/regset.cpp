@@ -655,7 +655,16 @@ TempDsc* RegSet::tmpGetTemp(var_types type)
     bool isNewTemp = false;
 #endif // DEBUG
 
-    noway_assert(temp != nullptr);
+    if (temp == nullptr)
+    {
+#if defined(TARGET_MIPS)
+        tmpCount++;
+        tmpSize += size;
+        temp = new (m_rsCompiler, CMK_Unknown) TempDsc(-((int)tmpCount), size, type);
+#else
+        noway_assert(temp != nullptr);
+#endif
+    }
 
 #ifdef DEBUG
     if (m_rsCompiler->verbose)

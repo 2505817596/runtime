@@ -25,6 +25,10 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #include "sideeffects.h"
 #include "lower.h"
 #include "lsra.h"
+#ifdef TARGET_MIPS
+#include <cstdlib>
+#include <cstdio>
+#endif
 
 #ifdef FEATURE_HW_INTRINSICS
 #include "hwintrinsic.h"
@@ -500,6 +504,14 @@ bool Lowering::IsContainableUnaryOrBinaryOp(GenTree* parentNode, GenTree* childN
 //
 GenTree* Lowering::LowerStoreLoc(GenTreeLclVarCommon* storeLoc)
 {
+#ifdef TARGET_MIPS
+    static int s_mipsTraceLowering = -1;
+    if (s_mipsTraceLowering == -1)
+    {
+        s_mipsTraceLowering = (std::getenv("DOTNET_MIPS_TRACE_LOWERING") != nullptr) ? 1 : 0;
+    }
+#endif
+
 #ifdef TARGET_ARM
     // On ARM, small stores can cost a bit more in terms of code size so we try to widen them. This is legal
     // as most small locals have 4-byte-wide stack homes, the common exception being (dependent) struct fields.
@@ -523,6 +535,15 @@ GenTree* Lowering::LowerStoreLoc(GenTreeLclVarCommon* storeLoc)
     ContainCheckStoreLoc(storeLoc);
 
     GenTree* next = storeLoc->gtNext;
+
+#ifdef TARGET_MIPS
+    if ((s_mipsTraceLowering == 1) && storeLoc->OperIs(GT_STORE_LCL_VAR))
+    {
+        std::fprintf(stderr, "MIPS-LOWERARMARCH-STORE next=%p node=%p nodeNext=%p\n", static_cast<void*>(next),
+                     static_cast<void*>(storeLoc), static_cast<void*>(storeLoc->gtNext));
+        std::fflush(stderr);
+    }
+#endif
 
 #ifdef TARGET_ARM64
     if (comp->opts.OptimizationEnabled())

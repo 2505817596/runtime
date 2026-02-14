@@ -693,7 +693,7 @@ static void GetLogicalProcessorCacheSizeFromSysFs(size_t* cacheLevel, size_t* ca
     // for the platform. Currently musl and arm64 should be only cases to use
     // this method to determine cache size.
     //
-    size_t level;
+    uint64_t level;
     char path_to_size_file[] =  "/sys/devices/system/cpu/cpu0/cache/index-/size";
     char path_to_level_file[] =  "/sys/devices/system/cpu/cpu0/cache/index-/level";
     int index = 40;
@@ -713,7 +713,7 @@ static void GetLogicalProcessorCacheSizeFromSysFs(size_t* cacheLevel, size_t* ca
             path_to_level_file[index] = (char)(48 + i);
             if (ReadMemoryValueFromFile(path_to_level_file, &level))
             {
-                *cacheLevel = level;
+                *cacheLevel = (size_t)level;
             }
         }
     }

@@ -64,6 +64,22 @@ EXTERN_C UInt32_BOOL QCALLTYPE RhYield()
     ASSERT_MSG(!ThreadStore::GetCurrentThread()->IsCurrentThreadInCooperativeMode(),
         "You must p/invoke to RhYield");
 
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+    if (getenv("DOTNET_MIPS_TRACE_RHYIELD_CALLER") != nullptr)
+    {
+        void* caller0 = __builtin_return_address(0);
+        void* caller1 = nullptr;
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wframe-address"
+        caller1 = __builtin_return_address(1);
+#pragma GCC diagnostic pop
+#endif
+        fprintf(stderr, "MIPS-RHYIELD caller0=%p caller1=%p\n", caller0, caller1);
+        fflush(stderr);
+    }
+#endif
+
     return PalSwitchToThread();
 }
 
@@ -444,7 +460,33 @@ FCIMPLEND
 
 FCIMPL3(void*, RhpGetModuleSection, TypeManagerHandle *pModule, int32_t headerId, int32_t* length)
 {
-    return pModule->AsTypeManager()->GetModuleSection((ReadyToRunSectionType)headerId, length);
+    void* section = pModule->AsTypeManager()->GetModuleSection((ReadyToRunSectionType)headerId, length);
+#if defined(TARGET_MIPS)
+    if ((section != nullptr) && (length != nullptr) && (*length > 0) &&
+        ((*length % (int32_t)sizeof(uint32_t)) == 0) &&
+        ((headerId == (int32_t)ReadyToRunSectionType::EagerCctor) ||
+         (headerId == (int32_t)ReadyToRunSectionType::ModuleInitializerList)))
+    {
+        const uint32_t* entries = reinterpret_cast<const uint32_t*>(section);
+        const int32_t count = *length / (int32_t)sizeof(uint32_t);
+        bool allZero = true;
+        for (int32_t i = 0; i < count; i++)
+        {
+            if (entries[i] != 0)
+            {
+                allZero = false;
+                break;
+            }
+        }
+
+        if (allZero)
+        {
+            section = nullptr;
+            *length = 0;
+        }
+    }
+#endif
+    return section;
 }
 FCIMPLEND
 

@@ -52,6 +52,19 @@ namespace ILCompiler.ObjectWriter
                     InitialCFAOffset = 0;
                     break;
 
+                case TargetArchitecture.MIPS:
+                    CodeAlignFactor = 1;
+                    DataAlignFactor = -4;
+                    ReturnAddressRegister = 31; // RA
+                    Instructions = new byte[]
+                    {
+                        DW_CFA_def_cfa,
+                        29, // SP
+                        0, // Offset from SP
+                    };
+                    InitialCFAOffset = 0;
+                    break;
+
                 case TargetArchitecture.ARM64:
                     CodeAlignFactor = 1;
                     DataAlignFactor = -4;

@@ -32,6 +32,7 @@ namespace Internal.Runtime.CompilerHelpers
         {
             RuntimeImports.RhpRegisterOsModule(osModule);
             TypeManagerHandle[] modules = CreateTypeManagers(osModule, pModuleHeaders, count, pClasslibFunctions, nClasslibFunctions);
+
             object[] gcStaticBaseSpines = new object[count];
 
             for (int i = 0; i < modules.Length; i++)

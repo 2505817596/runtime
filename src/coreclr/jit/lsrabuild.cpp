@@ -21,6 +21,10 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #endif
 
 #include "lsra.h"
+#ifdef TARGET_MIPS
+#include <cstdio>
+#include <cstdlib>
+#endif
 
 //------------------------------------------------------------------------
 // RefInfoList
@@ -44,6 +48,34 @@ RefInfoListNode* RefInfoList::removeListNode(GenTree* node)
         }
         prevListNode = listNode;
     }
+#ifdef TARGET_MIPS
+    if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+    {
+        Compiler* compiler = JitTls::GetCompiler();
+        const char* method = "<null>";
+        const char* phase  = "<none>";
+        if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+        {
+            method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+            phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+        }
+
+        std::fprintf(stderr, "MIPS-LSRA-MISSING-USE method=%s phase=%s nodeOp=%u nodePtr=%p multireg=0 useList=",
+                     method, phase, static_cast<unsigned>(node->OperGet()), static_cast<void*>(node));
+        unsigned listed = 0;
+        for (RefInfoListNode *listNode = Begin(), *end = End(); (listNode != end) && (listed < 16);
+             listNode = listNode->Next(), listed++)
+        {
+            std::fprintf(stderr, "%sop%u@%p[m%u]", (listed == 0) ? "" : ";",
+                         static_cast<unsigned>(listNode->treeNode->OperGet()), static_cast<void*>(listNode->treeNode),
+                         listNode->ref->getMultiRegIdx());
+        }
+        std::fprintf(stderr, "\n");
+    }
+#endif
+#ifdef TARGET_MIPS
+    return nullptr;
+#endif
     assert(!"removeListNode didn't find the node");
     unreached();
 }
@@ -67,6 +99,35 @@ RefInfoListNode* RefInfoList::removeListNode(GenTree* node, unsigned multiRegIdx
         }
         prevListNode = listNode;
     }
+#ifdef TARGET_MIPS
+    if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+    {
+        Compiler* compiler = JitTls::GetCompiler();
+        const char* method = "<null>";
+        const char* phase  = "<none>";
+        if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+        {
+            method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+            phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+        }
+
+        std::fprintf(stderr,
+                     "MIPS-LSRA-MISSING-USE method=%s phase=%s nodeOp=%u nodePtr=%p multireg=%u useList=", method,
+                     phase, static_cast<unsigned>(node->OperGet()), static_cast<void*>(node), multiRegIdx);
+        unsigned listed = 0;
+        for (RefInfoListNode *listNode = Begin(), *end = End(); (listNode != end) && (listed < 16);
+             listNode = listNode->Next(), listed++)
+        {
+            std::fprintf(stderr, "%sop%u@%p[m%u]", (listed == 0) ? "" : ";",
+                         static_cast<unsigned>(listNode->treeNode->OperGet()), static_cast<void*>(listNode->treeNode),
+                         listNode->ref->getMultiRegIdx());
+        }
+        std::fprintf(stderr, "\n");
+    }
+#endif
+#ifdef TARGET_MIPS
+    return nullptr;
+#endif
     assert(!"removeListNode didn't find the node");
     unreached();
 }
@@ -3464,6 +3525,144 @@ RefPosition* LinearScan::BuildUse(GenTree* operand, SingleTypeRegSet candidates,
     Interval* interval;
     bool      regOptional = operand->IsRegOptional();
 
+#ifdef TARGET_MIPS
+    if ((std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr) && (static_cast<unsigned>(operand->OperGet()) >= 80))
+    {
+        Compiler* compiler = JitTls::GetCompiler();
+        const char* method = "<null>";
+        const char* phase  = "<none>";
+        if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+        {
+            method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+            phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+        }
+
+        std::fprintf(stderr, "MIPS-LSRA-BUILDUSE method=%s phase=%s operandOp=%u operand=%p\n", method, phase,
+                     static_cast<unsigned>(operand->OperGet()), static_cast<void*>(operand));
+
+        if (static_cast<unsigned>(operand->OperGet()) == 83)
+        {
+            std::fprintf(stderr,
+                         "MIPS-LSRA-BUILDUSE-83 isComma=%d isQmark=%d isColon=%d consts=(%u,%u,%u)\n",
+                         operand->OperIs(GT_COMMA) ? 1 : 0, operand->OperIs(GT_QMARK) ? 1 : 0,
+                         operand->OperIs(GT_COLON) ? 1 : 0, static_cast<unsigned>(GT_COMMA),
+                         static_cast<unsigned>(GT_QMARK), static_cast<unsigned>(GT_COLON));
+        }
+    }
+#endif
+
+#ifdef TARGET_MIPS
+    if (operand->OperIs(GT_COMMA, GT_QMARK, GT_COLON, GT_LONG))
+    {
+        if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+        {
+            Compiler* compiler = JitTls::GetCompiler();
+            const char* method = "<null>";
+            const char* phase  = "<none>";
+            if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+            {
+                method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+                phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+            }
+            std::fprintf(stderr, "MIPS-LSRA-COMPLEX-USE method=%s phase=%s operandOp=%u operand=%p\n", method, phase,
+                         static_cast<unsigned>(operand->OperGet()), static_cast<void*>(operand));
+        }
+
+        RefPosition* lastUse = nullptr;
+        GenTree*     op1     = operand->gtGetOp1();
+        GenTree*     op2     = operand->gtGetOp2IfPresent();
+
+        if (operand->OperIs(GT_LONG))
+        {
+            if (op1 != nullptr)
+            {
+                if (op1->OperIsConst())
+                {
+                    if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+                    {
+                        std::fprintf(stderr, "MIPS-LSRA-LONG-SKIP-CONST part=1 op=%u ptr=%p\n",
+                                     static_cast<unsigned>(op1->OperGet()), static_cast<void*>(op1));
+                    }
+                }
+                else
+                if (op1->OperIsLocalRead() && !isCandidateLocalRef(op1))
+                {
+                    if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+                    {
+                        std::fprintf(stderr, "MIPS-LSRA-LONG-SKIP-UNTRACKED part=1 op=%u ptr=%p\n",
+                                     static_cast<unsigned>(op1->OperGet()), static_cast<void*>(op1));
+                    }
+                }
+                else if (!op1->isContained())
+                {
+                    lastUse = BuildUse(op1, candidates, multiRegIdx);
+                }
+                else
+                {
+                    BuildOperandUses(op1, candidates);
+                }
+            }
+
+            if (op2 != nullptr)
+            {
+                if (op2->OperIsConst())
+                {
+                    if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+                    {
+                        std::fprintf(stderr, "MIPS-LSRA-LONG-SKIP-CONST part=2 op=%u ptr=%p\n",
+                                     static_cast<unsigned>(op2->OperGet()), static_cast<void*>(op2));
+                    }
+                }
+                else
+                if (op2->OperIsLocalRead() && !isCandidateLocalRef(op2))
+                {
+                    if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+                    {
+                        std::fprintf(stderr, "MIPS-LSRA-LONG-SKIP-UNTRACKED part=2 op=%u ptr=%p\n",
+                                     static_cast<unsigned>(op2->OperGet()), static_cast<void*>(op2));
+                    }
+                }
+                else if (!op2->isContained())
+                {
+                    lastUse = BuildUse(op2, candidates, multiRegIdx);
+                }
+                else
+                {
+                    BuildOperandUses(op2, candidates);
+                }
+            }
+
+            return lastUse;
+        }
+
+        if (op1 != nullptr)
+        {
+            if (!op1->isContained())
+            {
+                lastUse = BuildUse(op1, candidates, multiRegIdx);
+            }
+            else
+            {
+                BuildOperandUses(op1, candidates);
+            }
+        }
+
+        if (op2 != nullptr)
+        {
+            if (!op2->isContained())
+            {
+                lastUse = BuildUse(op2, candidates, multiRegIdx);
+            }
+            else
+            {
+                BuildOperandUses(op2, candidates);
+            }
+        }
+
+        return lastUse;
+    }
+#endif
+
     if (isCandidateLocalRef(operand))
     {
         interval = getIntervalForLocalVarNode(operand->AsLclVarCommon());
@@ -3505,11 +3704,31 @@ RefPosition* LinearScan::BuildUse(GenTree* operand, SingleTypeRegSet candidates,
     else
     {
         RefInfoListNode* refInfo   = defList.removeListNode(operand, multiRegIdx);
-        RefPosition*     defRefPos = refInfo->ref;
-        assert(defRefPos->multiRegIdx == multiRegIdx);
-        interval = defRefPos->getInterval();
-        listNodePool.ReturnNode(refInfo);
-        operand = nullptr;
+        if (refInfo == nullptr)
+        {
+#ifdef TARGET_MIPS
+            RegisterType fallbackType = genActualType(operand->TypeGet());
+            if ((fallbackType == TYP_UNDEF) || (fallbackType == TYP_STRUCT))
+            {
+                fallbackType = TYP_I_IMPL;
+            }
+            interval             = newInterval(fallbackType);
+            interval->isInternal = true;
+            newRefPosition(interval, currentLoc, RefTypeDef, operand, candidates, multiRegIdx);
+            operand = nullptr;
+#else
+            assert(!"missing defList entry");
+            unreached();
+#endif
+        }
+        else
+        {
+            RefPosition* defRefPos = refInfo->ref;
+            assert(defRefPos->multiRegIdx == multiRegIdx);
+            interval = defRefPos->getInterval();
+            listNodePool.ReturnNode(refInfo);
+            operand = nullptr;
+        }
     }
     RefPosition* useRefPos = newRefPosition(interval, currentLoc, RefTypeUse, operand, candidates, multiRegIdx);
     useRefPos->setRegOptional(regOptional);
@@ -3537,6 +3756,25 @@ int LinearScan::BuildAddrUses(GenTree* addr, SingleTypeRegSet candidates)
 {
     if (!addr->isContained())
     {
+#ifdef TARGET_MIPS
+        if (addr->OperIs(GT_COMMA, GT_QMARK, GT_COLON))
+        {
+            if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+            {
+                Compiler* compiler = JitTls::GetCompiler();
+                const char* method = "<null>";
+                const char* phase  = "<none>";
+                if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+                {
+                    method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+                    phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+                }
+                std::fprintf(stderr, "MIPS-LSRA-COMPLEX-ADDR method=%s phase=%s nodeOp=%u node=%p\n", method, phase,
+                             static_cast<unsigned>(addr->OperGet()), static_cast<void*>(addr));
+            }
+            return BuildOperandUses(addr, candidates);
+        }
+#endif
         BuildUse(addr, candidates);
         return 1;
     }
@@ -3594,6 +3832,33 @@ int LinearScan::BuildOperandUses(GenTree* node, SingleTypeRegSet candidates)
 {
     if (!node->isContained())
     {
+#ifdef TARGET_MIPS
+        if (node->OperIs(GT_COMMA, GT_QMARK, GT_COLON))
+        {
+            if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+            {
+                Compiler* compiler = JitTls::GetCompiler();
+                const char* method = "<null>";
+                const char* phase  = "<none>";
+                if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+                {
+                    method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+                    phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+                }
+                std::fprintf(stderr, "MIPS-LSRA-COMPLEX-OPERAND method=%s phase=%s nodeOp=%u node=%p\n", method,
+                             phase, static_cast<unsigned>(node->OperGet()), static_cast<void*>(node));
+            }
+
+            int srcCount = 0;
+            srcCount += BuildOperandUses(node->gtGetOp1(), candidates);
+            GenTree* op2 = node->gtGetOp2IfPresent();
+            if (op2 != nullptr)
+            {
+                srcCount += BuildOperandUses(op2, candidates);
+            }
+            return srcCount;
+        }
+#endif
         BuildUse(node, candidates);
         return 1;
     }

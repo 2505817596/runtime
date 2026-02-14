@@ -15036,6 +15036,8 @@ uint32_t CEEInfo::getExpectedTargetArchitecture()
     return CORINFO_ARCH_ARM;
 #elif defined(TARGET_ARM64)
     return CORINFO_ARCH_ARM64;
+#elif defined(TARGET_MIPS)
+    return CORINFO_ARCH_MIPS;
 #elif defined(TARGET_LOONGARCH64)
     return CORINFO_ARCH_LOONGARCH64;
 #elif defined(TARGET_RISCV64)

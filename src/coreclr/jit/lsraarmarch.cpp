@@ -18,7 +18,7 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #pragma hdrstop
 #endif
 
-#ifdef TARGET_ARMARCH // This file is ONLY used for ARM and ARM64 architectures
+#if defined(TARGET_ARMARCH) || defined(TARGET_MIPS) // This file is used for ARM/ARM64 and experimental MIPS.
 
 #include "jit.h"
 #include "sideeffects.h"
@@ -298,7 +298,11 @@ int LinearScan::BuildCall(GenTreeCall* call)
         else
         {
             assert(dstCount == 1);
+#ifdef TARGET_MIPS
+            BuildDefWithKills(call, dstCount, singleDstCandidates, killMask);
+#else
             BuildDefWithKills(call, singleDstCandidates, killMask);
+#endif
         }
     }
     else
@@ -460,6 +464,13 @@ int LinearScan::BuildBlockStore(GenTreeBlk* blkNode)
                 buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
                 break;
 
+#ifdef TARGET_MIPS
+            case GenTreeBlk::BlkOpKindInvalid:
+                // MIPS bring-up: be conservative and reserve a temp register instead of bailing out.
+                buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
+                break;
+#endif
+
             default:
                 unreached();
         }
@@ -556,6 +567,11 @@ int LinearScan::BuildBlockStore(GenTreeBlk* blkNode)
             }
             break;
 
+            case GenTreeBlk::BlkOpKindLoop:
+                // Needed for tempReg / offsetReg during looped copy.
+                buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
+                break;
+
             case GenTreeBlk::BlkOpKindUnrollMemmove:
             {
 #ifdef TARGET_ARM64
@@ -594,11 +610,33 @@ int LinearScan::BuildBlockStore(GenTreeBlk* blkNode)
                     buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
                     buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
                 }
+#elif defined(TARGET_MIPS)
+                if (size == 0)
+                {
+                    break;
+                }
+
+                if (isPow2(size))
+                {
+                    buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
+                }
+                else
+                {
+                    buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
+                    buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
+                }
 #else // TARGET_ARM64
                 unreached();
 #endif
             }
             break;
+
+#ifdef TARGET_MIPS
+            case GenTreeBlk::BlkOpKindInvalid:
+                // MIPS bring-up: keep compiling with conservative register requirements.
+                buildInternalIntRegisterDefForNode(blkNode, availableIntRegs);
+                break;
+#endif
 
             default:
                 unreached();
@@ -701,4 +739,4 @@ int LinearScan::BuildSelect(GenTreeOp* select)
     return srcCount;
 }
 
-#endif // TARGET_ARMARCH
+#endif // TARGET_ARMARCH || TARGET_MIPS

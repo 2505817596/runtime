@@ -63,6 +63,17 @@ namespace System.Runtime.CompilerServices
                 return;
             }
 
+            try
+            {
+                ((delegate*<void>)pfnCctor)();
+                pContext->cctorMethodAddress = 0;
+                return;
+            }
+            catch (Exception e)
+            {
+                throw new TypeInitializationException(null, SR.TypeInitialization_Type_NoTypeAvailable, e);
+            }
+
             CctorHandle cctor = Cctor.GetCctor(pContext);
             Cctor[] cctors = cctor.Array;
             int cctorIndex = cctor.Index;

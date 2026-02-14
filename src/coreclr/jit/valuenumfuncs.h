@@ -206,6 +206,9 @@ ValueNumFuncDef(HWI_##isa##_##name, ((argCount == -1) ? -1 : (argCount + 1)), ((
 #elif defined(TARGET_ARM)
 // No Hardware Intrinsics on ARM32
 
+#elif defined(TARGET_MIPS)
+// No Hardware Intrinsics on MIPS32 (experimental)
+
 #elif defined(TARGET_LOONGARCH64)
     //TODO-LOONGARCH64-CQ: add LoongArch64's Hardware Intrinsics Instructions if supported.
 

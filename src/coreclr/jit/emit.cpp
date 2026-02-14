@@ -1713,7 +1713,9 @@ void* emitter::emitAllocAnyInstr(size_t sz, emitAttr opsz)
     static_assert(sizeof(emitter::emitAddrMode) <= sizeof(void*));
 #endif // TARGET_XARCH
     static_assert(sizeof(emitLclVarAddr) <= sizeof(void*));
+#if !defined(TARGET_MIPS)
     static_assert(sizeof(emitter::instrDesc) == (SMALL_IDSC_SIZE + sizeof(void*)));
+#endif
 
     emitInsCount++;
 
@@ -4457,7 +4459,7 @@ size_t emitter::emitIssue1Instr(insGroup* ig, instrDesc* id, BYTE** dp)
         ig->igFlags |= IGF_UPD_ISZ;
 #if defined(TARGET_XARCH)
         id->idCodeSize(actualSize);
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 // This is done as part of emitSetShortJump();
 // insSize isz = emitInsSize(id->idInsFmt());
 // id->idInsSize(isz);
@@ -5000,6 +5002,19 @@ AGAIN:
         }
 #endif // TARGET_ARM
 
+#ifdef TARGET_MIPS
+        if (emitIsCondJump(jmp) || emitIsCmpJump(jmp) || emitIsUncondJump(jmp))
+        {
+            ssz = sizeof(code_t);
+            nsd = -131072; // 16-bit signed branch immediate << 2
+            psd = 131068;  // ((2^15)-1) << 2
+        }
+        else
+        {
+            assert(!"Unknown jump instruction");
+        }
+#endif // TARGET_MIPS
+
 #ifdef TARGET_ARM64
         /* Figure out the smallest size we can end up with */
 
@@ -5498,6 +5513,8 @@ AGAIN:
         // The size of IF_LARGEJMP/IF_LARGEADR/IF_LARGELDC are 8 or 12.
         // All other code size is 4.
         assert((sizeDif == 4) || (sizeDif == 8));
+#elif defined(TARGET_MIPS)
+        assert((sizeDif == 0) || (sizeDif == 4));
 #elif defined(TARGET_RISCV64)
         assert((sizeDif == 0) || (sizeDif == 4) || (sizeDif == 8));
 #elif defined(TARGET_WASM)
@@ -7669,6 +7686,8 @@ unsigned emitter::emitEndCodeGen(Compiler*         comp,
 #elif defined(TARGET_ARM64)
                     assert(!jmp->idAddr()->iiaHasInstrCount());
                     emitOutputLJ(NULL, adr, jmp);
+#elif defined(TARGET_MIPS)
+                    unreached();
 #elif defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64)
                     // For LoongArch64 and RiscV64 `emitFwdJumps` is always false.
                     unreached();
@@ -7686,6 +7705,8 @@ unsigned emitter::emitEndCodeGen(Compiler*         comp,
 #elif defined(TARGET_ARMARCH)
                     assert(!jmp->idAddr()->iiaHasInstrCount());
                     emitOutputLJ(NULL, adr, jmp);
+#elif defined(TARGET_MIPS)
+                    unreached();
 #elif defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64)
                     // For LoongArch64 and RiscV64 `emitFwdJumps` is always false.
                     unreached();

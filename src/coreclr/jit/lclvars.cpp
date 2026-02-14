@@ -3353,6 +3353,12 @@ var_types LclVarDsc::GetRegisterType(const GenTreeLclVarCommon* tree) const
             layout = GetLayout();
         }
 
+#if defined(TARGET_MIPS)
+        if (layout == nullptr)
+        {
+            return TYP_UNDEF;
+        }
+#endif
         targetType = layout->GetRegisterType();
     }
 
@@ -6150,13 +6156,17 @@ void Compiler::lvaAlignFrame()
         lvaIncrementFrameSize(REGSIZE_BYTES);
     }
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
-    // Ensure that stack offsets will be double-aligned by grabbing an unused DWORD if needed.
+    // Ensure that stack offsets will be double-aligned by grabbing an unused slot if needed.
     //
-    bool lclFrameSizeAligned   = (compLclFrameSize % sizeof(double)) == 0;
+    bool lclFrameSizeAligned = (compLclFrameSize % sizeof(double)) == 0;
+#if defined(TARGET_MIPS)
+    bool regPushedCountAligned = (compCalleeRegsPushed % (sizeof(double) / TARGET_POINTER_SIZE)) == 0;
+#else
     bool regPushedCountAligned = ((compCalleeRegsPushed + genCountBits(codeGen->regSet.rsMaskPreSpillRegs(true))) %
                                   (sizeof(double) / TARGET_POINTER_SIZE)) == 0;
+#endif
 
     if (regPushedCountAligned != lclFrameSizeAligned)
     {

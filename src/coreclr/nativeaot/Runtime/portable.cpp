@@ -23,6 +23,7 @@
 #include "thread.h"
 #include "threadstore.h"
 #include "threadstore.inl"
+#include "thread.inl"
 
 #include "MethodTable.h"
 #include "TypeManager.h"
@@ -345,7 +346,31 @@ FCIMPLEND
 FCIMPL3(Object *, RhpCheckedLockCmpXchg, Object ** location, Object * value, Object * comparand)
 {
     Object * ret = (Object *)PalInterlockedCompareExchangePointer((void * volatile *)location, value, comparand);
-    InlineCheckedWriteBarrier(location, value);
+    if (ret == comparand)
+    {
+        InlineCheckedWriteBarrier(location, value);
+    }
+
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+    if (getenv("DOTNET_MIPS_TRACE_CMPXCHG") != nullptr)
+    {
+        static uint64_t s_cmpXchgCount = 0;
+        s_cmpXchgCount++;
+        if ((s_cmpXchgCount <= 64) || ((s_cmpXchgCount & ((1ull << 20) - 1)) == 0))
+        {
+            fprintf(stderr,
+                "MIPS-CMPXCHG count=%llu loc=%p cur=%p cmp=%p val=%p ret=%p success=%d\n",
+                (unsigned long long)s_cmpXchgCount,
+                (void*)location,
+                (void*)(*location),
+                (void*)comparand,
+                (void*)value,
+                (void*)ret,
+                ret == comparand ? 1 : 0);
+            fflush(stderr);
+        }
+    }
+#endif
     return ret;
 }
 FCIMPLEND
@@ -420,12 +445,14 @@ FCIMPL0(void *, RhGetCommonStubAddress)
 }
 FCIMPLEND
 
+#if !defined(TARGET_UNIX)
 FCIMPL0(void *, RhGetCurrentThunkContext)
 {
     ASSERT_UNCONDITIONALLY("NYI");
     return NULL;
 }
 FCIMPLEND
+#endif
 
 FCIMPL0(void, RhpGcPoll)
 {

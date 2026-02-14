@@ -10,6 +10,8 @@
 #include "emitxarch.h"
 #elif defined(TARGET_ARM)
 #include "emitarm.h"
+#elif defined(TARGET_MIPS)
+#include "emitarm.h"
 #elif defined(TARGET_ARM64)
 #include "emitarm64.h"
 #elif defined(TARGET_LOONGARCH64)

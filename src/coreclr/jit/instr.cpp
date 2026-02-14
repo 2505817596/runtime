@@ -54,6 +54,17 @@ const char* CodeGen::genInsName(instruction ins)
         #define INST9(id, nm, fp, ldst, fmt, e1, e2, e3, e4, e5, e6, e7, e8, e9 ) nm,
         #include "instrs.h"
 
+#elif defined(TARGET_MIPS)
+        #define INST1(id, nm, fp, ldst, fmt, e1                                 ) nm,
+        #define INST2(id, nm, fp, ldst, fmt, e1, e2                             ) nm,
+        #define INST3(id, nm, fp, ldst, fmt, e1, e2, e3                         ) nm,
+        #define INST4(id, nm, fp, ldst, fmt, e1, e2, e3, e4                     ) nm,
+        #define INST5(id, nm, fp, ldst, fmt, e1, e2, e3, e4, e5                 ) nm,
+        #define INST6(id, nm, fp, ldst, fmt, e1, e2, e3, e4, e5, e6             ) nm,
+        #define INST8(id, nm, fp, ldst, fmt, e1, e2, e3, e4, e5, e6, e7, e8     ) nm,
+        #define INST9(id, nm, fp, ldst, fmt, e1, e2, e3, e4, e5, e6, e7, e8, e9 ) nm,
+        #include "instrs.h"
+
 #elif defined(TARGET_ARM64)
         #define INST1(id, nm, ldst, fmt, e1                                 ) nm,
         #define INST2(id, nm, ldst, fmt, e1, e2                             ) nm,
@@ -2024,6 +2035,17 @@ instruction CodeGen::ins_Move_Extend(var_types srcType, bool srcInReg)
         {
             ins = ins_Load(srcType);
         }
+#elif defined(TARGET_MIPS)
+        if (srcInReg)
+        {
+            // Minimal bring-up: rely on existing producer/load behavior and
+            // materialize as a plain move.
+            ins = INS_mov;
+        }
+        else
+        {
+            ins = ins_Load(srcType);
+        }
 #else
         NYI("ins_Move_Extend");
 #endif
@@ -2080,6 +2102,9 @@ instruction CodeGen::ins_Move_Extend(var_types srcType, bool srcInReg)
 #elif defined(TARGET_ARM)
     assert(!varTypeIsSIMD(srcType));
     return INS_vmov;
+#elif defined(TARGET_MIPS)
+    assert(!varTypeIsSIMD(srcType));
+    return (srcInReg) ? INS_vmov : ins_Load(srcType);
 #else
     NYI("ins_Move_Extend");
     return INS_invalid;
@@ -2143,7 +2168,7 @@ instruction CodeGenInterface::ins_Load(var_types srcType, bool aligned /*=false*
         {
             ins = INS_movsx;
         }
-#elif defined(TARGET_ARMARCH)
+#elif defined(TARGET_ARMARCH) || defined(TARGET_MIPS)
         if (!varTypeIsSmall(srcType))
         {
             ins = INS_ldr;
@@ -2252,7 +2277,7 @@ instruction CodeGenInterface::ins_Load(var_types srcType, bool aligned /*=false*
     }
 #elif defined(TARGET_ARM64)
     return INS_ldr;
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     assert(!varTypeIsSIMD(srcType));
     return INS_vldr;
 #elif defined(TARGET_LOONGARCH64)
@@ -2299,7 +2324,8 @@ instruction CodeGen::ins_Copy(var_types dstType)
 
     if (varTypeUsesIntReg(dstType))
     {
-#if defined(TARGET_XARCH) || defined(TARGET_ARMARCH) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64)
+#if defined(TARGET_XARCH) || defined(TARGET_ARMARCH) || defined(TARGET_MIPS) || defined(TARGET_LOONGARCH64) || \
+    defined(TARGET_RISCV64)
         return INS_mov;
 #else
         NYI("ins_Copy");
@@ -2331,7 +2357,7 @@ instruction CodeGen::ins_Copy(var_types dstType)
         assert(varTypeIsFloating(dstType));
         return INS_fmov;
     }
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     assert(!varTypeIsSIMD(dstType));
     return INS_vmov;
 #elif defined(TARGET_LOONGARCH64)
@@ -2406,7 +2432,7 @@ instruction CodeGen::ins_Copy(regNumber srcReg, var_types dstType)
         return INS_movd32;
 #elif defined(TARGET_ARM64)
         return INS_mov;
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
         // Can't have LONG in a register.
         assert(dstType == TYP_INT);
 
@@ -2459,7 +2485,7 @@ instruction CodeGen::ins_Copy(regNumber srcReg, var_types dstType)
     return INS_movd32;
 #elif defined(TARGET_ARM64)
     return INS_fmov;
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     // Can't have LONG in a register.
     assert(dstType == TYP_FLOAT);
 
@@ -2541,7 +2567,7 @@ instruction CodeGenInterface::ins_Store(var_types dstType, bool aligned /*=false
 
 #if defined(TARGET_XARCH)
         ins = INS_mov;
-#elif defined(TARGET_ARMARCH)
+#elif defined(TARGET_ARMARCH) || defined(TARGET_MIPS)
         if (!varTypeIsSmall(dstType))
             ins = INS_str;
         else if (varTypeIsByte(dstType))
@@ -2609,7 +2635,7 @@ instruction CodeGenInterface::ins_Store(var_types dstType, bool aligned /*=false
     }
 #elif defined(TARGET_ARM64)
     return INS_str;
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     assert(!varTypeIsSIMD(dstType));
     return INS_vstr;
 #elif defined(TARGET_LOONGARCH64)
@@ -3031,6 +3057,8 @@ void CodeGen::instGen_Set_Reg_To_Zero(emitAttr size, regNumber reg, insFlags fla
     GetEmitter()->emitIns_R_R(INS_xor, size, reg, reg);
 #elif defined(TARGET_ARM)
     GetEmitter()->emitIns_R_I(INS_mov, size, reg, 0 ARM_ARG(flags));
+#elif defined(TARGET_MIPS)
+    GetEmitter()->emitIns_R_I(INS_mov, size, reg, 0, flags);
 #elif defined(TARGET_ARM64)
     GetEmitter()->emitIns_Mov(INS_mov, size, reg, REG_ZR, /* canSkip */ true);
 #elif defined(TARGET_LOONGARCH64)

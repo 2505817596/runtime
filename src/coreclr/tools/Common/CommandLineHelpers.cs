@@ -112,6 +112,7 @@ namespace System.CommandLine
                     "x64" => TargetArchitecture.X64,
                     "arm" or "armel" => TargetArchitecture.ARM,
                     "arm64" => TargetArchitecture.ARM64,
+                    "mips" => TargetArchitecture.MIPS,
                     "wasm" => TargetArchitecture.Wasm32,
                     "loongarch64" => TargetArchitecture.LoongArch64,
                     "riscv64" => TargetArchitecture.RiscV64,

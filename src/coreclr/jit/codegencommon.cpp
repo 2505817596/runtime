@@ -2068,6 +2068,293 @@ void CodeGen::genGenerateMachineCode()
 //
 void CodeGen::genEmitMachineCode()
 {
+#ifdef TARGET_MIPS
+    // Temporary bring-up path for the experimental MIPS backend:
+    // emit a minimal non-empty method body so NativeAOT pipelines can keep
+    // progressing while real node-by-node codegen is implemented.
+    //
+    // DOTNET_MIPS_STUB_CODEGEN:
+    //   1    -> enabled (global method-body stub fallback)
+    //   lock -> selectively stub lock / cctor synchronization paths
+    //   unset / 0 -> disabled (default, use normal emit pipeline)
+    const char* mipsStubCodegenEnv = std::getenv("DOTNET_MIPS_STUB_CODEGEN");
+    const bool  mipsGlobalStubCodegen =
+        (mipsStubCodegenEnv != nullptr) && (std::atoi(mipsStubCodegenEnv) != 0);
+    const bool mipsSelectiveLockStubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "lock") == 0) || (::strcmp(mipsStubCodegenEnv, "LOCK") == 0));
+    const bool mipsSelectiveThreadIdStubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "tid") == 0) || (::strcmp(mipsStubCodegenEnv, "TID") == 0));
+    const bool mipsSelectiveBootStubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "boot") == 0) || (::strcmp(mipsStubCodegenEnv, "BOOT") == 0));
+    const bool mipsSelectiveHelloStubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "hello") == 0) || (::strcmp(mipsStubCodegenEnv, "HELLO") == 0));
+    const bool mipsSelectiveLiteStubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "lite") == 0) || (::strcmp(mipsStubCodegenEnv, "LITE") == 0));
+    const bool mipsSelectiveLock2StubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "lock2") == 0) || (::strcmp(mipsStubCodegenEnv, "LOCK2") == 0));
+    const bool mipsSelectiveLockFohStubCodegen =
+        (mipsStubCodegenEnv != nullptr) &&
+        ((::strcmp(mipsStubCodegenEnv, "lockfoh") == 0) || (::strcmp(mipsStubCodegenEnv, "LOCKFOH") == 0));
+
+    const char* methodName = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+    const bool mipsLockTryEnterInlinedStub =
+        (methodName != nullptr) && (::strstr(methodName, "System.Threading.Lock:TryEnter_Inlined(") != nullptr);
+    const bool mipsManagedThreadIdStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "System.Threading.ManagedThreadId:get_CurrentManagedThreadIdUnchecked(") != nullptr);
+    const bool mipsLockExitImplStub =
+        (methodName != nullptr) && (::strstr(methodName, "System.Threading.Lock:ExitImpl(") != nullptr);
+    const bool mipsFrozenObjectHeapManagerCctorStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "Internal.Runtime.FrozenObjectHeapManager:.cctor(") != nullptr);
+    const bool mipsFrozenObjectHeapTryAllocateStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "Internal.Runtime.FrozenObjectHeapManager:TryAllocateObject") != nullptr);
+    const bool mipsThreadStaticsBaseStub =
+        (methodName != nullptr) &&
+        ((::strstr(methodName, "Internal.Runtime.ThreadStatics:GetThreadStaticBaseForType(") != nullptr) ||
+         (::strstr(methodName, "Internal.Runtime.ThreadStatics:GetUninlinedThreadStaticBaseForType(") != nullptr));
+    const bool mipsClassCtorThreadStaticCheckStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "System.Runtime.CompilerServices.ClassConstructorRunner:CheckStaticClassConstructionReturnThreadStaticBase(") !=
+         nullptr);
+    const bool mipsClassCtorCheckGcStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "System.Runtime.CompilerServices.ClassConstructorRunner:CheckStaticClassConstructionReturnGCStaticBase(") !=
+         nullptr);
+    const bool mipsClassCtorCheckNonGcStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "System.Runtime.CompilerServices.ClassConstructorRunner:CheckStaticClassConstructionReturnNonGCStaticBase(") !=
+         nullptr);
+    const bool mipsClassCtorCurrentThreadIdStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "System.Runtime.CompilerServices.ClassConstructorRunner:get_CurrentManagedThreadId(") != nullptr);
+    const bool mipsClassCtorEnsureStub =
+        (methodName != nullptr) &&
+        (::strstr(methodName, "System.Runtime.CompilerServices.ClassConstructorRunner:EnsureClassConstructorRun(") != nullptr);
+    const bool mipsFohGcBaseStub =
+        (methodName != nullptr) && (::strstr(methodName, "GetGCStaticBase") != nullptr) &&
+        (::strstr(methodName, "FrozenObjectHeapManager") != nullptr);
+    if ((std::getenv("DOTNET_MIPS_TRACE_STUB_METHODS") != nullptr) && (methodName != nullptr))
+    {
+        if ((::strstr(methodName, "FrozenObjectHeapManager") != nullptr) ||
+            (::strstr(methodName, "ClassConstructorRunner:CheckStaticClassConstructionReturnGCStaticBase(") != nullptr) ||
+            (::strstr(methodName, "ClassConstructorRunner:EnsureClassConstructorRun(") != nullptr))
+        {
+            ::fprintf(stderr, "MIPS-STUB-TRACE method=%s\n", methodName);
+            ::fflush(stderr);
+        }
+    }
+    bool mipsShouldStubMethod = mipsGlobalStubCodegen;
+    if (!mipsShouldStubMethod && mipsSelectiveLockStubCodegen && (methodName != nullptr))
+    {
+        if (mipsLockTryEnterInlinedStub || mipsManagedThreadIdStub || mipsLockExitImplStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+    if (!mipsShouldStubMethod && mipsSelectiveThreadIdStubCodegen && (methodName != nullptr))
+    {
+        if (mipsManagedThreadIdStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+    if (!mipsShouldStubMethod && mipsSelectiveBootStubCodegen && (methodName != nullptr))
+    {
+        if (mipsLockTryEnterInlinedStub || mipsManagedThreadIdStub || mipsLockExitImplStub ||
+            mipsFrozenObjectHeapManagerCctorStub || mipsFrozenObjectHeapTryAllocateStub || mipsThreadStaticsBaseStub ||
+            mipsClassCtorThreadStaticCheckStub || mipsClassCtorCurrentThreadIdStub || mipsClassCtorEnsureStub ||
+            mipsClassCtorCheckGcStub || mipsClassCtorCheckNonGcStub || mipsFohGcBaseStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+    if (!mipsShouldStubMethod && mipsSelectiveHelloStubCodegen && (methodName != nullptr))
+    {
+        if (mipsLockTryEnterInlinedStub || mipsManagedThreadIdStub || mipsLockExitImplStub ||
+            mipsFrozenObjectHeapManagerCctorStub || mipsFrozenObjectHeapTryAllocateStub || mipsClassCtorCurrentThreadIdStub ||
+            mipsThreadStaticsBaseStub || mipsClassCtorCheckGcStub || mipsClassCtorCheckNonGcStub || mipsFohGcBaseStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+    if (!mipsShouldStubMethod && mipsSelectiveLiteStubCodegen && (methodName != nullptr))
+    {
+        if (mipsLockTryEnterInlinedStub || mipsManagedThreadIdStub || mipsLockExitImplStub ||
+            mipsFrozenObjectHeapManagerCctorStub || mipsFrozenObjectHeapTryAllocateStub || mipsClassCtorCurrentThreadIdStub ||
+            mipsFohGcBaseStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+    if (!mipsShouldStubMethod && mipsSelectiveLock2StubCodegen && (methodName != nullptr))
+    {
+        if (mipsLockTryEnterInlinedStub || mipsManagedThreadIdStub || mipsLockExitImplStub || mipsClassCtorCurrentThreadIdStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+    if (!mipsShouldStubMethod && mipsSelectiveLockFohStubCodegen && (methodName != nullptr))
+    {
+        if (mipsLockTryEnterInlinedStub || mipsManagedThreadIdStub || mipsLockExitImplStub || mipsClassCtorCurrentThreadIdStub ||
+            mipsFrozenObjectHeapManagerCctorStub || mipsFrozenObjectHeapTryAllocateStub || mipsFohGcBaseStub)
+        {
+            mipsShouldStubMethod = true;
+        }
+    }
+
+    if (mipsShouldStubMethod)
+    {
+        unsigned stubCodeSize = 8;
+        if (mipsLockTryEnterInlinedStub)
+        {
+            stubCodeSize = 24;
+        }
+        else if (mipsLockExitImplStub)
+        {
+            stubCodeSize = 16;
+        }
+
+        compiler->unwindReserve();
+
+        AllocMemArgs args;
+        memset(&args, 0, sizeof(args));
+
+        args.hotCodeSize  = stubCodeSize;
+        args.coldCodeSize = 0;
+        args.roDataSize   = 0;
+        args.xcptnsCount  = compiler->compHndBBtabCount;
+        args.flag         = CORJIT_ALLOCMEM_DEFAULT_CODE_ALIGN;
+
+        compiler->eeAllocMem(&args, TARGET_POINTER_SIZE);
+
+        BYTE* hotCodeRW = (BYTE*)args.hotCodeBlockRW;
+        if (hotCodeRW == nullptr)
+        {
+            hotCodeRW = (BYTE*)args.hotCodeBlock;
+        }
+
+        auto writeIns = [hotCodeRW](unsigned offset, uint32_t ins)
+        {
+            hotCodeRW[offset + 0] = (BYTE)((ins >> 24) & 0xFF);
+            hotCodeRW[offset + 1] = (BYTE)((ins >> 16) & 0xFF);
+            hotCodeRW[offset + 2] = (BYTE)((ins >> 8) & 0xFF);
+            hotCodeRW[offset + 3] = (BYTE)(ins & 0xFF);
+        };
+
+        if (mipsLockTryEnterInlinedStub)
+        {
+            // li t0, 1
+            writeIns(0, 0x24080001u);
+            // sw t0, 4(a0)   ; _owningThreadId
+            writeIns(4, 0xAC880004u);
+            // sw t0, 8(a0)   ; _state
+            writeIns(8, 0xAC880008u);
+            // sw zero, 12(a0) ; _recursionCount
+            writeIns(12, 0xAC80000Cu);
+            // jr ra
+            writeIns(16, 0x03E00008u);
+            // addiu v0, zero, 1
+            writeIns(20, 0x24020001u);
+        }
+        else if (mipsLockExitImplStub)
+        {
+            // sw zero, 4(a0)  ; _owningThreadId
+            writeIns(0, 0xAC800004u);
+            // sw zero, 8(a0)  ; _state
+            writeIns(4, 0xAC800008u);
+            // jr ra
+            writeIns(8, 0x03E00008u);
+            // sw zero, 12(a0) ; _recursionCount (delay slot)
+            writeIns(12, 0xAC80000Cu);
+        }
+        else if (mipsManagedThreadIdStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // addiu v0, zero, 1
+            writeIns(4, 0x24020001u);
+        }
+        else if (mipsFrozenObjectHeapTryAllocateStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // addiu v0, zero, 0 (return null)
+            writeIns(4, 0x24020000u);
+        }
+        else if (mipsThreadStaticsBaseStub || mipsClassCtorThreadStaticCheckStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // addiu v0, zero, 0 (return null)
+            writeIns(4, 0x24020000u);
+        }
+        else if (mipsFohGcBaseStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // addiu v0, zero, 0 (return null static base)
+            writeIns(4, 0x24020000u);
+        }
+        else if (mipsClassCtorCheckGcStub || mipsClassCtorCheckNonGcStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // addiu v0, a1, 0 (return static base argument)
+            writeIns(4, 0x24A20000u);
+        }
+        else if (mipsClassCtorCurrentThreadIdStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // addiu v0, zero, 1
+            writeIns(4, 0x24020001u);
+        }
+        else if (mipsClassCtorEnsureStub)
+        {
+            // jr ra
+            writeIns(0, 0x03E00008u);
+            // nop (void return)
+            writeIns(4, 0x00000000u);
+        }
+        else
+        {
+            unsigned returnImmediate = 0;
+            // jr $ra
+            const uint32_t insRet = 0x03E00008u;
+            // addiu $v0, $zero, imm
+            const uint32_t insRetVal = 0x24020000u | (returnImmediate & 0xFFFFu);
+
+            writeIns(0, insRet);
+            writeIns(4, insRetVal);
+        }
+
+        codeSize       = stubCodeSize;
+        prologSize     = 0;
+        epilogSize     = stubCodeSize;
+        coldCodePtr    = (BYTE*)args.coldCodeBlock;
+        coldCodePtrRW  = (BYTE*)args.coldCodeBlockRW;
+        consPtr        = (BYTE*)args.roDataBlock;
+        consPtrRW      = (BYTE*)args.roDataBlockRW;
+        codePtrRW      = (BYTE*)args.hotCodeBlockRW;
+        *codePtr       = (BYTE*)args.hotCodeBlock;
+        *nativeSizeOfCode                 = codeSize;
+        compiler->info.compNativeCodeSize = (UNATIVE_OFFSET)codeSize;
+
+#ifdef DEBUG
+        compiler->compCodeGenDone = true;
+#endif
+        return;
+    }
+#endif
+
     /* Compute the size of the code sections that we are going to ask the VM
        to allocate. Note that this might not be precisely the size of the
        code we emit, though it's fatal if we emit more code than the size we
@@ -3757,6 +4044,8 @@ void CodeGen::genZeroInitFltRegs(const regMaskTP& initFltRegs, const regMaskTP& 
                 GetEmitter()->emitIns_R_R(INS_movgr2fr_d, EA_8BYTE, reg, REG_R0);
 #elif defined(TARGET_RISCV64)
                 GetEmitter()->emitIns_R_R(INS_fmv_w_x, EA_4BYTE, reg, REG_R0);
+#elif defined(TARGET_MIPS)
+                inst_Mov(TYP_FLOAT, reg, initReg, /* canSkip */ false);
 #else // TARGET*
 #error Unsupported or unset target architecture
 #endif
@@ -3796,6 +4085,8 @@ void CodeGen::genZeroInitFltRegs(const regMaskTP& initFltRegs, const regMaskTP& 
                 GetEmitter()->emitIns_R_R(INS_movgr2fr_d, EA_8BYTE, reg, REG_R0);
 #elif defined(TARGET_RISCV64)
                 GetEmitter()->emitIns_R_R(INS_fmv_d_x, EA_8BYTE, reg, REG_R0);
+#elif defined(TARGET_MIPS)
+                inst_Mov(TYP_DOUBLE, reg, initReg, /* canSkip */ false);
 #else // TARGET*
 #error Unsupported or unset target architecture
 #endif

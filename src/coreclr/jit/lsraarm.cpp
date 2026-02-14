@@ -19,7 +19,7 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #pragma hdrstop
 #endif
 
-#ifdef TARGET_ARM
+#if defined(TARGET_ARM) || defined(TARGET_MIPS)
 
 #include "jit.h"
 #include "sideeffects.h"
@@ -192,6 +192,7 @@ int LinearScan::BuildShiftLongCarry(GenTree* tree)
 int LinearScan::BuildNode(GenTree* tree)
 {
     assert(!tree->isContained());
+
     int       srcCount;
     int       dstCount      = 0;
     regMaskTP dstCandidates = RBM_NONE;
@@ -230,6 +231,7 @@ int LinearScan::BuildNode(GenTree* tree)
 
         case GT_LCL_FLD:
         {
+#ifdef TARGET_ARM
             if (tree->OperIs(GT_LCL_FLD) && tree->AsLclFld()->IsOffsetMisaligned())
             {
                 buildInternalIntRegisterDefForNode(tree); // to generate address.
@@ -240,6 +242,7 @@ int LinearScan::BuildNode(GenTree* tree)
                 }
                 buildInternalRegisterUses();
             }
+#endif
 
             srcCount = 0;
             BuildDef(tree);
@@ -715,6 +718,26 @@ int LinearScan::BuildNode(GenTree* tree)
             break;
 
         default:
+#ifdef TARGET_MIPS
+            if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+            {
+                Compiler* compiler = JitTls::GetCompiler();
+                const char* method = "<null>";
+                const char* phase  = "<none>";
+                if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+                {
+                    method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+                    phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+                }
+
+                ::fprintf(stderr, "MIPS-LSRA-FALLBACK method=%s phase=%s op=%u node=%p\n", method, phase,
+                          static_cast<unsigned>(tree->OperGet()), static_cast<void*>(tree));
+                ::fflush(stderr);
+            }
+
+            srcCount = BuildSimple(tree);
+            break;
+#else
 #ifdef DEBUG
             char message[256];
             _snprintf_s(message, ArrLen(message), _TRUNCATE, "NYI: Unimplemented node type %s",
@@ -722,6 +745,7 @@ int LinearScan::BuildNode(GenTree* tree)
             NYIRAW(message);
 #endif
             unreached();
+#endif
     } // end switch (tree->OperGet())
 
     // We need to be sure that we've set srcCount and dstCount appropriately
@@ -732,4 +756,4 @@ int LinearScan::BuildNode(GenTree* tree)
     return srcCount;
 }
 
-#endif // TARGET_ARM
+#endif // TARGET_ARM || TARGET_MIPS

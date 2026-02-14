@@ -113,6 +113,12 @@ void YieldProcessorNormalization::PerformMeasurement()
     }
     CONTRACTL_END;
 
+#if defined(TARGET_MIPS)
+    s_normalizationState = NormalizationState::Failed;
+    s_isMeasurementScheduled = false;
+    return;
+#endif
+
     _ASSERTE(s_isMeasurementScheduled);
 
     double latestNsPerYield;
@@ -219,6 +225,12 @@ void YieldProcessorNormalization::ScheduleMeasurementIfNecessary()
     }
     CONTRACTL_END;
 
+#if defined(TARGET_MIPS)
+    s_normalizationState = NormalizationState::Failed;
+    s_isMeasurementScheduled = false;
+    return;
+#endif
+
     NormalizationState normalizationState = VolatileLoadWithoutBarrier(&s_normalizationState);
     if (normalizationState == NormalizationState::Initialized)
     {
@@ -322,4 +334,3 @@ void YieldProcessorNormalization::AtomicStore(double *valueRef, double value)
 #endif
 #endif
 }
-

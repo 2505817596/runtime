@@ -420,12 +420,20 @@ namespace ILCompiler
             ILProvider unsubstitutedILProvider = ilProvider;
             ilProvider = new SubstitutedILProvider(ilProvider, substitutionProvider, new DevirtualizationManager());
 
-            (bool emitStackTraceData, bool stackTraceLineNumbers) = Get(_command.StackTraceData) switch
+            OptionResult stackTraceDataOption = _command.Result.GetResult(_command.StackTraceData);
+            string stackTraceDataMode = Get(_command.StackTraceData);
+            if (stackTraceDataOption is not null && stackTraceDataMode is null)
+            {
+                // Back-compat with older targets that pass bare --stacktracedata
+                stackTraceDataMode = "frames";
+            }
+
+            (bool emitStackTraceData, bool stackTraceLineNumbers) = stackTraceDataMode switch
             {
                 null or "none" => (false, false),
                 "frames" => (true, false),
                 "lines" => (true, true),
-                _ => throw new CommandLineException($"Unknown stack trace data: {Get(_command.StackTraceData)}"),
+                _ => throw new CommandLineException($"Unknown stack trace data: {stackTraceDataMode}"),
             };
 
             var stackTracePolicy = emitStackTraceData ?

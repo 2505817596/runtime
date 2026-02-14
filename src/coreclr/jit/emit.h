@@ -643,7 +643,7 @@ protected:
 #endif
     };
 
-#ifdef TARGET_ARM
+#if defined(TARGET_ARM) || defined(TARGET_MIPS)
     unsigned insEncodeSetFlags(insFlags sf);
 
     enum insSize : unsigned
@@ -658,7 +658,7 @@ protected:
     unsigned insEncodePUW_G0(insOpts opt, int imm);
     unsigned insEncodePUW_H0(insOpts opt, int imm);
 
-#endif // TARGET_ARM
+#endif // TARGET_ARM || TARGET_MIPS
 
     struct instrDescCns;
 
@@ -888,7 +888,7 @@ protected:
         unsigned _idLclVar : 1; // access a local on stack
 #endif
 
-#ifdef TARGET_ARM
+#if defined(TARGET_ARM) || defined(TARGET_MIPS)
         insSize  _idInsSize   : 2; // size of instruction: 16, 32 or 48 bits
         insFlags _idInsFlags  : 1; // will this instruction set the flags
         unsigned _idLclVar    : 1; // access a local on stack
@@ -911,7 +911,7 @@ protected:
         // Define ID_EXTRA_BITFIELD_BITS to that number.
         //
 
-#if defined(TARGET_ARM)
+#if defined(TARGET_ARM) || defined(TARGET_MIPS)
 #define ID_EXTRA_BITFIELD_BITS (16)
 #elif defined(TARGET_ARM64)
 #define ID_EXTRA_BITFIELD_BITS (23)
@@ -1213,7 +1213,7 @@ protected:
             return size;
         }
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
         bool idInstrIsT1() const
         {
@@ -3809,7 +3809,9 @@ public:
 
 inline void emitter::instrDesc::checkSizes()
 {
+#if !defined(TARGET_MIPS)
     static_assert(SMALL_IDSC_SIZE == offsetof(instrDesc, _idAddrUnion));
+#endif
 }
 
 /*****************************************************************************

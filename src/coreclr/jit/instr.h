@@ -28,7 +28,7 @@ enum instruction : uint32_t
     #define INST5(id, nm, um, mr, mi, rm, a4, rr, lat, tp, tt, flags) INS_##id,
     #include "instrs.h"
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     #define INST1(id, nm, fp, ldst, fmt, e1                                ) INS_##id,
     #define INST2(id, nm, fp, ldst, fmt, e1, e2                            ) INS_##id,
     #define INST3(id, nm, fp, ldst, fmt, e1, e2, e3                        ) INS_##id,
@@ -316,7 +316,7 @@ enum insOpts: unsigned
 
 };
 
-#elif defined(TARGET_ARM) || defined(TARGET_ARM64) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) || defined(TARGET_WASM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS) || defined(TARGET_ARM64) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) || defined(TARGET_WASM)
 // TODO-Cleanup: Move 'insFlags' under TARGET_ARM
 enum insFlags: unsigned
 {
@@ -328,7 +328,7 @@ enum insFlags: unsigned
 #error Unsupported target architecture
 #endif
 
-#if defined(TARGET_ARM)
+#if defined(TARGET_ARM) || defined(TARGET_MIPS)
 enum insOpts: unsigned
 {
     INS_OPTS_NONE,

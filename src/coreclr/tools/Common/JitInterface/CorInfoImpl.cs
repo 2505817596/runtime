@@ -342,6 +342,13 @@ namespace Internal.JitInterface
             var result = JitCompileMethod(out exception,
                     _jit, (IntPtr)(&_this), _unmanagedCallbacks,
                     ref methodInfo, (uint)CorJitFlag.CORJIT_FLAG_CALL_GETJITFLAGS, out nativeEntry, out codeSize);
+
+            if (_compilation.TypeSystemContext.Target.Architecture == TargetArchitecture.MIPS &&
+                Environment.GetEnvironmentVariable("DOTNET_MIPS_TRACE_CORJIT") != null)
+            {
+                Console.Error.WriteLine(
+                    $"MIPS-CORJIT result={result} exception=0x{((ulong)exception):x} codeSize={codeSize} method={MethodBeingCompiled}");
+            }
             if (exception != IntPtr.Zero)
             {
                 if (_lastException != null)
@@ -386,6 +393,12 @@ namespace Internal.JitInterface
 #if READYTORUN
                 throw new RequiresRuntimeJitException("JIT implementation limitation");
 #else
+                if (_compilation.TypeSystemContext.Target.Architecture == TargetArchitecture.MIPS)
+                {
+                    throw new PlatformNotSupportedException(
+                        "NativeAOT MIPS code generation backend is not implemented yet. " +
+                        "This build used a placeholder JIT backend that only prevents fake ARM->MIPS output.");
+                }
                 ThrowHelper.ThrowInvalidProgramException();
 #endif
             }
@@ -4154,7 +4167,8 @@ namespace Internal.JitInterface
 
             RelocType relocType = GetRelocType(fRelocType);
             // relocDelta is stored as the value
-            Relocation.WriteValue(relocType, location, relocDelta);
+            bool isBigEndianTarget = _compilation.TypeSystemContext.Target.Architecture is TargetArchitecture.MIPS;
+            Relocation.WriteValue(relocType, location, relocDelta, isBigEndianTarget);
 
             if (sourceBlock.Count == 0)
                 sourceBlock.EnsureCapacity(length / 32 + 1);
@@ -4190,6 +4204,12 @@ namespace Internal.JitInterface
                     return (uint)CorInfoArch.CORINFO_ARCH_X64;
                 case TargetArchitecture.ARM:
                     return (uint)CorInfoArch.CORINFO_ARCH_ARM;
+                case TargetArchitecture.MIPS:
+                    if (Environment.GetEnvironmentVariable("DOTNET_MIPS_USE_ARM_BACKEND_FOR_EXPERIMENT") == "1")
+                    {
+                        return (uint)CorInfoArch.CORINFO_ARCH_ARM;
+                    }
+                    return (uint)CorInfoArch.CORINFO_ARCH_MIPS;
                 case TargetArchitecture.ARM64:
                     return (uint)CorInfoArch.CORINFO_ARCH_ARM64;
                 case TargetArchitecture.LoongArch64:

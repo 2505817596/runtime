@@ -2088,6 +2088,12 @@
         "unix-loongarch64"
       ]
     },
+    "linux-mips": {
+      "#import": [
+        "linux",
+        "unix-mips"
+      ]
+    },
     "linux-mips64": {
       "#import": [
         "linux",
@@ -4287,6 +4293,11 @@
       ]
     },
     "unix-loongarch64": {
+      "#import": [
+        "unix"
+      ]
+    },
+    "unix-mips": {
       "#import": [
         "unix"
       ]

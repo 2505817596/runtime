@@ -451,6 +451,13 @@ void CodeGen::genCodeForBBlist()
         INDEBUG(addRichMappings |= JitConfig.WriteRichDebugInfoFile() != nullptr);
 
         DebugInfo currentDI;
+#ifdef TARGET_MIPS
+        static int s_mipsTraceCodegenNodes = -1;
+        if (s_mipsTraceCodegenNodes == -1)
+        {
+            s_mipsTraceCodegenNodes = (std::getenv("DOTNET_MIPS_TRACE_CODEGEN_NODES") != nullptr) ? 1 : 0;
+        }
+#endif
         for (GenTree* node : LIR::AsRange(block))
         {
             // Do we have a new IL offset?
@@ -493,6 +500,15 @@ void CodeGen::genCodeForBBlist()
 #endif // DEBUG
             }
 
+#ifdef TARGET_MIPS
+            if (s_mipsTraceCodegenNodes == 1)
+            {
+                fprintf(stderr, "MIPS-CODEGEN-NODE block=%u node=%p op=%u reg=%d contained=%d\n", block->bbNum,
+                        static_cast<void*>(node), static_cast<unsigned>(node->OperGet()),
+                        static_cast<int>(node->GetRegNum()), node->isContained() ? 1 : 0);
+                fflush(stderr);
+            }
+#endif
             genCodeForTreeNode(node);
             if (node->gtHasReg(compiler) && node->IsUnusedValue())
             {

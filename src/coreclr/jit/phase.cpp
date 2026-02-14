@@ -7,6 +7,10 @@
 #endif
 
 #include "phase.h"
+#ifdef TARGET_MIPS
+#include <cstdlib>
+#include <cstdio>
+#endif
 
 //------------------------------------------------------------------------
 // Observations ctor: snapshot key compiler variables before running a phase
@@ -70,6 +74,25 @@ void Phase::PrePhase()
 {
     comp->BeginPhase(m_phase);
 
+#ifdef TARGET_MIPS
+    static int s_mipsTracePhases = -1;
+    if (s_mipsTracePhases == -1)
+    {
+        s_mipsTracePhases = (std::getenv("DOTNET_MIPS_TRACE_PHASES") != nullptr) ? 1 : 0;
+    }
+
+    if ((s_mipsTracePhases == 1) && !comp->compIsForInlining())
+    {
+        const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+        if (methodName == nullptr)
+        {
+            methodName = "<unknown>";
+        }
+        std::fprintf(stderr, "MIPS-JIT-PHASE-BEGIN %s | %s\n", m_name, methodName);
+        std::fflush(stderr);
+    }
+#endif
+
 #ifdef DEBUG
     if (VERBOSE)
     {
@@ -107,6 +130,26 @@ void Phase::PrePhase()
 void Phase::PostPhase(PhaseStatus status)
 {
     comp->EndPhase(m_phase);
+
+#ifdef TARGET_MIPS
+    static int s_mipsTracePhases = -1;
+    if (s_mipsTracePhases == -1)
+    {
+        s_mipsTracePhases = (std::getenv("DOTNET_MIPS_TRACE_PHASES") != nullptr) ? 1 : 0;
+    }
+
+    if ((s_mipsTracePhases == 1) && !comp->compIsForInlining())
+    {
+        const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+        if (methodName == nullptr)
+        {
+            methodName = "<unknown>";
+        }
+        const char* statusText = (status == PhaseStatus::MODIFIED_NOTHING) ? "NOCHANGE" : "MODIFIED";
+        std::fprintf(stderr, "MIPS-JIT-PHASE-END   %s [%s] | %s\n", m_name, statusText, methodName);
+        std::fflush(stderr);
+    }
+#endif
 
 #ifdef DEBUG
 

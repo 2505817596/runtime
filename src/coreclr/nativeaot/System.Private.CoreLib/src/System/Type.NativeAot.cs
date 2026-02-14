@@ -49,11 +49,15 @@ namespace System
                 if (runtimeTypeCache != null)
                     return runtimeTypeCache;
 
+#if TARGET_MIPS
+                RuntimeType type = new RuntimeType(pMT);
+#else
                 RuntimeType? type = FrozenObjectHeapManager.Instance.TryAllocateObject<RuntimeType>();
                 if (type == null)
                     throw new OutOfMemoryException();
 
                 type.DangerousSetUnderlyingEEType(pMT);
+#endif
 
                 runtimeTypeCache = type;
 

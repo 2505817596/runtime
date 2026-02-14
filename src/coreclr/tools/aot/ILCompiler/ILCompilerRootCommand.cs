@@ -101,7 +101,11 @@ namespace ILCompiler
         public Option<bool> NoInlineTls { get; } =
             new("--noinlinetls") { Description = "Do not generate inline thread local statics" };
         public Option<string> StackTraceData { get; } =
-            new("--stacktracedata") { Description = "Stack trace data to generate (one of: frames, lines, none)" };
+            new("--stacktracedata")
+            {
+                Description = "Stack trace data to generate (one of: frames, lines, none)",
+                Arity = ArgumentArity.ZeroOrOne
+            };
         public Option<string> MethodBodyFolding { get; } =
             new("--methodbodyfolding") { Description = "Fold identical method bodies (one of: none, generic, all" };
         public Option<string[]> InitAssemblies { get; } =
@@ -349,7 +353,7 @@ namespace ILCompiler
             Console.WriteLine("Use the '--' option to disambiguate between input files that have begin with -- and options. After a '--' option, all arguments are " +
                 "considered to be input files. If no input files begin with '--' then this option is not necessary.\n");
 
-            string[] ValidArchitectures = new string[] { "arm", "arm64", "x86", "x64", "riscv64", "loongarch64" };
+            string[] ValidArchitectures = new string[] { "arm", "arm64", "mips", "x86", "x64", "riscv64", "loongarch64" };
             string[] ValidOS = new string[] { "windows", "linux", "freebsd", "osx", "maccatalyst", "ios", "iossimulator", "tvos", "tvossimulator" };
 
             Console.WriteLine("Valid switches for {0} are: '{1}'. The default value is '{2}'\n", "--targetos", string.Join("', '", ValidOS), Helpers.GetTargetOS(null).ToString().ToLowerInvariant());

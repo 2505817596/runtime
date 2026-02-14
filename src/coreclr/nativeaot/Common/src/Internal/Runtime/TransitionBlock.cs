@@ -7,7 +7,7 @@
 //
 
 //
-#if TARGET_ARM
+#if TARGET_ARM || TARGET_MIPS
 #define CALLDESCR_ARGREGS                          // CallDescrWorker has ArgumentRegister parameter
 #define CALLDESCR_FPARGREGS                        // CallDescrWorker has FloatArgumentRegisters parameter
 #define ENREGISTERED_RETURNTYPE_MAXSIZE
@@ -224,7 +224,7 @@ namespace Internal.Runtime
         public const int STACK_ELEM_SIZE = 4;
         public static int StackElemSize(int size) { return (((size) + STACK_ELEM_SIZE - 1) & ~(STACK_ELEM_SIZE - 1)); }
     }
-#elif TARGET_ARM
+#elif TARGET_ARM || TARGET_MIPS
     [StructLayout(LayoutKind.Sequential)]
     internal struct ReturnBlock
     {
@@ -464,7 +464,7 @@ namespace Internal.Runtime
         }
 #endif // UNIX_AMD64_ABI
 
-#elif TARGET_ARM
+#elif TARGET_ARM || TARGET_MIPS
         public ReturnBlock m_returnBlock;
         public static unsafe int GetOffsetOfReturnValuesBlock()
         {

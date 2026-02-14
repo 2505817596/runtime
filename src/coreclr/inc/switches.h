@@ -43,7 +43,7 @@
 #define GC_STATS
 #endif
 
-#if defined(TARGET_X86) || defined(TARGET_ARM) || defined(TARGET_WASM)
+#if defined(TARGET_X86) || defined(TARGET_ARM) || defined(TARGET_WASM) || defined(TARGET_MIPS)
     #define USE_LAZY_PREFERRED_RANGE       0
 
 #elif defined(TARGET_64BIT)

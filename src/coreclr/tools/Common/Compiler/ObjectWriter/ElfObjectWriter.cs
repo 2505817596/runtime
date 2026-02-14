@@ -41,6 +41,7 @@ namespace ILCompiler.ObjectWriter
         private readonly bool _useInlineRelocationAddends;
         private readonly ushort _machine;
         private readonly bool _useSoftFPAbi;
+        private readonly bool _isBigEndian;
         private readonly List<ElfSectionDefinition> _sections = new();
         private readonly List<ElfSymbol> _symbols = new();
         private uint _localSymbolCount;
@@ -60,18 +61,84 @@ namespace ILCompiler.ObjectWriter
             {
                 TargetArchitecture.X86 => EM_386,
                 TargetArchitecture.X64 => EM_X86_64,
+                TargetArchitecture.MIPS => EM_MIPS,
                 TargetArchitecture.ARM => EM_ARM,
                 TargetArchitecture.ARM64 => EM_AARCH64,
                 TargetArchitecture.LoongArch64 => EM_LOONGARCH,
                 TargetArchitecture.RiscV64 => EM_RISCV,
                 _ => throw new NotSupportedException("Unsupported architecture")
             };
-            _useInlineRelocationAddends = _machine is EM_386 or EM_ARM;
+            _useInlineRelocationAddends = _machine is EM_386 or EM_ARM or EM_MIPS;
             _useSoftFPAbi = _machine is EM_ARM && factory.Target.Abi == TargetAbi.NativeAotArmel;
+            _isBigEndian = factory.Target.Architecture is TargetArchitecture.MIPS;
 
             // By convention the symbol table starts with empty symbol
             _symbols.Add(new ElfSymbol {});
         }
+
+        private static void WriteUInt16(Span<byte> destination, ushort value, bool bigEndian)
+        {
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(destination, value);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(destination, value);
+            }
+        }
+
+        private static void WriteUInt32(Span<byte> destination, uint value, bool bigEndian)
+        {
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(destination, value);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(destination, value);
+            }
+        }
+
+        private static void WriteUInt64(Span<byte> destination, ulong value, bool bigEndian)
+        {
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteUInt64BigEndian(destination, value);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt64LittleEndian(destination, value);
+            }
+        }
+
+        private static void WriteInt64(Span<byte> destination, long value, bool bigEndian)
+        {
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteInt64BigEndian(destination, value);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt64LittleEndian(destination, value);
+            }
+        }
+
+        private static int WriteInteger<TInteger>(Span<byte> destination, TInteger value, bool bigEndian)
+            where TInteger : struct, IBinaryInteger<TInteger>
+        {
+            if (bigEndian)
+            {
+                return value.WriteBigEndian(destination);
+            }
+
+            return value.WriteLittleEndian(destination);
+        }
+
+        private void WriteUInt16(Span<byte> destination, ushort value) => WriteUInt16(destination, value, _isBigEndian);
+        private void WriteUInt32(Span<byte> destination, uint value) => WriteUInt32(destination, value, _isBigEndian);
+        private void WriteUInt64(Span<byte> destination, ulong value) => WriteUInt64(destination, value, _isBigEndian);
+        private void WriteInt64(Span<byte> destination, long value) => WriteInt64(destination, value, _isBigEndian);
 
         private protected override void CreateSection(ObjectNodeSection section, Utf8String comdatName, Utf8String symbolName, int sectionIndex, Stream sectionStream)
         {
@@ -137,7 +204,7 @@ namespace ILCompiler.ObjectWriter
                     };
 
                     // Write group flags
-                    BinaryPrimitives.WriteUInt32LittleEndian(tempBuffer, GRP_COMDAT);
+                    WriteUInt32(tempBuffer, GRP_COMDAT);
                     groupSection.Stream.Write(tempBuffer);
 
                     _comdatNameToElfSection.Add(comdatName, groupSection);
@@ -211,18 +278,18 @@ namespace ILCompiler.ObjectWriter
                     // We read the addend from the data and clear it. This is necessary
                     // to produce correct addends in the `.rela` sections which override
                     // the destination with the addend from relocation table.
-                    long inlineValue = Relocation.ReadValue(relocType, (void*)pData);
+                    long inlineValue = Relocation.ReadValue(relocType, (void*)pData, _isBigEndian);
                     if (inlineValue != 0)
                     {
                         addend += inlineValue;
-                        Relocation.WriteValue(relocType, (void*)pData, 0);
+                        Relocation.WriteValue(relocType, (void*)pData, 0, _isBigEndian);
                     }
                 }
                 else
                 {
                     if (relocType is IMAGE_REL_BASED_THUMB_MOV32_PCREL or IMAGE_REL_BASED_THUMB_MOV32)
                     {
-                        long inlineValue = Relocation.ReadValue(relocType, (void*)pData);
+                        long inlineValue = Relocation.ReadValue(relocType, (void*)pData, _isBigEndian);
                         addend += inlineValue;
                         Debug.Assert(addend >= short.MinValue && addend <= short.MaxValue);
                         // This expands into two relocations where each of them has to have the
@@ -230,12 +297,12 @@ namespace ILCompiler.ObjectWriter
                         addend = relocType is IMAGE_REL_BASED_THUMB_MOV32_PCREL ?
                              (long)((((uint)(addend + 4) & 0xffff) << 16) + (ushort)addend) :
                              (long)((((uint)(addend) & 0xffff) << 16) + (ushort)addend);
-                        Relocation.WriteValue(relocType, (void*)pData, addend);
+                        Relocation.WriteValue(relocType, (void*)pData, addend, _isBigEndian);
                     }
                     else if (addend != 0)
                     {
-                        long inlineValue = Relocation.ReadValue(relocType, (void*)pData);
-                        Relocation.WriteValue(relocType, (void*)pData, inlineValue + addend);
+                        long inlineValue = Relocation.ReadValue(relocType, (void*)pData, _isBigEndian);
+                        Relocation.WriteValue(relocType, (void*)pData, inlineValue + addend, _isBigEndian);
                     }
                     addend = 0;
 
@@ -347,8 +414,8 @@ namespace ILCompiler.ObjectWriter
                     if (_symbolNameToIndex.TryGetValue(Utf8String.Concat(externSymbol.AsSpan(), "$thunk"u8), out uint thunkSymbolIndex))
                     {
                         // Write the relocation to external symbol for the thunk
-                        BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry, (uint)thunkSectionWriter.Position);
-                        BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry.Slice(4), ((uint)_symbolNameToIndex[externSymbol] << 8) | R_ARM_THM_JUMP24);
+                        WriteUInt32(relocationEntry, (uint)thunkSectionWriter.Position, false);
+                        WriteUInt32(relocationEntry.Slice(4), ((uint)_symbolNameToIndex[externSymbol] << 8) | R_ARM_THM_JUMP24, false);
                         relocationStream.Write(relocationEntry);
                         // Write the thunk code:
                         // B.W <offset>
@@ -379,6 +446,9 @@ namespace ILCompiler.ObjectWriter
                     break;
                 case EM_ARM:
                     EmitRelocationsARM(sectionIndex, relocationList);
+                    break;
+                case EM_MIPS:
+                    EmitRelocationsMIPS(sectionIndex, relocationList);
                     break;
                 case EM_AARCH64:
                     EmitRelocationsARM64(sectionIndex, relocationList);
@@ -415,8 +485,8 @@ namespace ILCompiler.ObjectWriter
                         _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
                     };
 
-                    BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry, (uint)symbolicRelocation.Offset);
-                    BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | type);
+                    WriteUInt32(relocationEntry, (uint)symbolicRelocation.Offset);
+                    WriteUInt32(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | type);
                     relocationStream.Write(relocationEntry);
                 }
             }
@@ -443,9 +513,9 @@ namespace ILCompiler.ObjectWriter
                         _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
                     };
 
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry, (ulong)symbolicRelocation.Offset);
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
-                    BinaryPrimitives.WriteInt64LittleEndian(relocationEntry.Slice(16), symbolicRelocation.Addend);
+                    WriteUInt64(relocationEntry, (ulong)symbolicRelocation.Offset);
+                    WriteUInt64(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
+                    WriteInt64(relocationEntry.Slice(16), symbolicRelocation.Addend);
                     relocationStream.Write(relocationEntry);
                 }
             }
@@ -475,14 +545,14 @@ namespace ILCompiler.ObjectWriter
                         _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
                     };
 
-                    BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry, (uint)symbolicRelocation.Offset);
-                    BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | type);
+                    WriteUInt32(relocationEntry, (uint)symbolicRelocation.Offset);
+                    WriteUInt32(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | type);
                     relocationStream.Write(relocationEntry);
 
                     if (symbolicRelocation.Type is IMAGE_REL_BASED_THUMB_MOV32 or IMAGE_REL_BASED_THUMB_MOV32_PCREL)
                     {
-                        BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry, (uint)(symbolicRelocation.Offset + 4));
-                        BinaryPrimitives.WriteUInt32LittleEndian(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | (type + 1));
+                        WriteUInt32(relocationEntry, (uint)(symbolicRelocation.Offset + 4));
+                        WriteUInt32(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | (type + 1));
                         relocationStream.Write(relocationEntry);
                     }
                 }
@@ -517,9 +587,44 @@ namespace ILCompiler.ObjectWriter
                         _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
                     };
 
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry, (ulong)symbolicRelocation.Offset);
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
-                    BinaryPrimitives.WriteInt64LittleEndian(relocationEntry.Slice(16), symbolicRelocation.Addend);
+                    WriteUInt64(relocationEntry, (ulong)symbolicRelocation.Offset);
+                    WriteUInt64(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
+                    WriteInt64(relocationEntry.Slice(16), symbolicRelocation.Addend);
+                    relocationStream.Write(relocationEntry);
+                }
+            }
+        }
+
+        private void EmitRelocationsMIPS(int sectionIndex, List<SymbolicRelocation> relocationList)
+        {
+            if (relocationList.Count > 0)
+            {
+                Span<byte> relocationEntry = stackalloc byte[8];
+                var relocationStream = new MemoryStream(8 * relocationList.Count);
+                _sections[sectionIndex].RelocationStream = relocationStream;
+                foreach (SymbolicRelocation symbolicRelocation in relocationList)
+                {
+                    uint symbolIndex = _symbolNameToIndex[symbolicRelocation.SymbolName];
+                    uint type = symbolicRelocation.Type switch
+                    {
+                        IMAGE_REL_BASED_HIGHLOW => R_MIPS_32,
+                        IMAGE_REL_BASED_RELPTR32 => R_MIPS_REL32,
+                        IMAGE_REL_BASED_REL32 => R_MIPS_REL32,
+                        IMAGE_REL_TLSGD => R_MIPS_TLS_GD,
+                        IMAGE_REL_TPOFF => R_MIPS_TLS_TPREL32,
+
+                        // Temporary compatibility for bring-up when using a non-MIPS universal JIT.
+                        IMAGE_REL_BASED_THUMB_BRANCH24 => R_MIPS_REL32,
+                        IMAGE_REL_BASED_THUMB_MOV32 => R_MIPS_REL32,
+                        IMAGE_REL_BASED_THUMB_MOV32_PCREL => R_MIPS_REL32,
+                        IMAGE_REL_ARM_PREL31 => R_MIPS_REL32,
+                        IMAGE_REL_ARM_JUMP24 => R_MIPS_REL32,
+
+                        _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
+                    };
+
+                    WriteUInt32(relocationEntry, (uint)symbolicRelocation.Offset);
+                    WriteUInt32(relocationEntry.Slice(4), ((uint)symbolIndex << 8) | type);
                     relocationStream.Write(relocationEntry);
                 }
             }
@@ -545,16 +650,16 @@ namespace ILCompiler.ObjectWriter
                         _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
                     };
 
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry, (ulong)symbolicRelocation.Offset);
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
-                    BinaryPrimitives.WriteInt64LittleEndian(relocationEntry.Slice(16), symbolicRelocation.Addend);
+                    WriteUInt64(relocationEntry, (ulong)symbolicRelocation.Offset);
+                    WriteUInt64(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
+                    WriteInt64(relocationEntry.Slice(16), symbolicRelocation.Addend);
                     relocationStream.Write(relocationEntry);
 
                     if (symbolicRelocation.Type is IMAGE_REL_BASED_LOONGARCH64_PC)
                     {
-                        BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry, (ulong)symbolicRelocation.Offset + 4);
-                        BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type + 1);
-                        BinaryPrimitives.WriteInt64LittleEndian(relocationEntry.Slice(16), symbolicRelocation.Addend);
+                        WriteUInt64(relocationEntry, (ulong)symbolicRelocation.Offset + 4);
+                        WriteUInt64(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type + 1);
+                        WriteInt64(relocationEntry.Slice(16), symbolicRelocation.Addend);
                         relocationStream.Write(relocationEntry);
                     }
                 }
@@ -583,9 +688,9 @@ namespace ILCompiler.ObjectWriter
                         _ => throw new NotSupportedException("Unknown relocation type: " + symbolicRelocation.Type)
                     };
 
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry, (ulong)symbolicRelocation.Offset);
-                    BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
-                    BinaryPrimitives.WriteInt64LittleEndian(relocationEntry.Slice(16), symbolicRelocation.Addend);
+                    WriteUInt64(relocationEntry, (ulong)symbolicRelocation.Offset);
+                    WriteUInt64(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
+                    WriteInt64(relocationEntry.Slice(16), symbolicRelocation.Addend);
                     relocationStream.Write(relocationEntry);
 
                     if (symbolicRelocation.Type is IMAGE_REL_BASED_RISCV64_PCREL_I or IMAGE_REL_BASED_RISCV64_PCREL_S)
@@ -597,9 +702,9 @@ namespace ILCompiler.ObjectWriter
                             ? R_RISCV_PCREL_LO12_I
                             : R_RISCV_PCREL_LO12_S;
 
-                        BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry, (ulong)symbolicRelocation.Offset + 4);
-                        BinaryPrimitives.WriteUInt64LittleEndian(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
-                        BinaryPrimitives.WriteInt64LittleEndian(relocationEntry.Slice(16), 0);
+                        WriteUInt64(relocationEntry, (ulong)symbolicRelocation.Offset + 4);
+                        WriteUInt64(relocationEntry.Slice(8), ((ulong)symbolIndex << 32) | type);
+                        WriteInt64(relocationEntry.Slice(16), 0);
                         relocationStream.Write(relocationEntry);
                     }
                 }
@@ -644,6 +749,7 @@ namespace ILCompiler.ObjectWriter
             {
                 case EM_386:
                 case EM_ARM:
+                case EM_MIPS:
                     EmitObjectFile<uint>(outputFileStream);
                     break;
                 default:
@@ -716,7 +822,7 @@ namespace ILCompiler.ObjectWriter
                 // at the end so we can modify their contents in this loop safely.
                 if (section.GroupSection is not null)
                 {
-                    BinaryPrimitives.WriteUInt32LittleEndian(tempBuffer, section.SectionIndex);
+                    WriteUInt32(tempBuffer, section.SectionIndex);
                     section.GroupSection.Stream.Write(tempBuffer);
                 }
             }
@@ -768,7 +874,7 @@ namespace ILCompiler.ObjectWriter
                     _ => 0u
                 },
             };
-            elfHeader.Write<TSize>(outputFileStream);
+            elfHeader.Write<TSize>(outputFileStream, _isBigEndian);
 
             // Write the section contents and relocations
             foreach (var section in _sections)
@@ -793,7 +899,7 @@ namespace ILCompiler.ObjectWriter
             ulong symbolTableOffset = (ulong)outputFileStream.Position;
             foreach (var symbol in _symbols)
             {
-                symbol.Write<TSize>(outputFileStream, _stringTable);
+                symbol.Write<TSize>(outputFileStream, _stringTable, _isBigEndian);
             }
 
             ulong symbolTableExtendedIndicesOffset = (ulong)outputFileStream.Position;
@@ -802,7 +908,7 @@ namespace ILCompiler.ObjectWriter
                 foreach (var symbol in _symbols)
                 {
                     uint index = symbol.Section?.SectionIndex ?? 0;
-                    BinaryPrimitives.WriteUInt32LittleEndian(tempBuffer, index >= SHN_LORESERVE ? index : 0);
+                    WriteUInt32(tempBuffer, index >= SHN_LORESERVE ? index : 0);
                     outputFileStream.Write(tempBuffer);
                 }
             }
@@ -823,7 +929,7 @@ namespace ILCompiler.ObjectWriter
                 Alignment = 0u,
                 EntrySize = 0u,
             };
-            nullSectionHeader.Write<TSize>(outputFileStream);
+            nullSectionHeader.Write<TSize>(outputFileStream, _isBigEndian);
 
             // User sections and their relocations
             foreach (var section in _sections)
@@ -833,7 +939,7 @@ namespace ILCompiler.ObjectWriter
                     section.SectionHeader.Link = section.LinkSection.SectionIndex;
                 }
                 section.SectionHeader.NameIndex = _stringTable.GetStringOffset(new Utf8String(section.Name));
-                section.SectionHeader.Write<TSize>(outputFileStream);
+                section.SectionHeader.Write<TSize>(outputFileStream, _isBigEndian);
 
                 if (section.SectionHeader.Type != SHT_NOBITS &&
                     section.RelocationStream != Stream.Null)
@@ -851,7 +957,7 @@ namespace ILCompiler.ObjectWriter
                         Alignment = 8u,
                         EntrySize = (ulong)default(TSize).GetByteCount() * (_useInlineRelocationAddends ? 2u : 3u),
                     };
-                    relaSectionHeader.Write<TSize>(outputFileStream);
+                    relaSectionHeader.Write<TSize>(outputFileStream, _isBigEndian);
                 }
             }
 
@@ -869,7 +975,7 @@ namespace ILCompiler.ObjectWriter
                 Alignment = 0u,
                 EntrySize = 0u,
             };
-            stringTableSectionHeader.Write<TSize>(outputFileStream);
+            stringTableSectionHeader.Write<TSize>(outputFileStream, _isBigEndian);
 
             // Symbol table section
             ElfSectionHeader symbolTableSectionHeader = new ElfSectionHeader
@@ -885,7 +991,7 @@ namespace ILCompiler.ObjectWriter
                 Alignment = 0u,
                 EntrySize = (uint)ElfSymbol.GetSize<TSize>(),
             };
-            symbolTableSectionHeader.Write<TSize>(outputFileStream);
+            symbolTableSectionHeader.Write<TSize>(outputFileStream, _isBigEndian);
 
             // If the symbol table has references to sections with indexes higher than
             // SHN_LORESERVE (0xFF00) we need to write them down in a separate table
@@ -905,7 +1011,7 @@ namespace ILCompiler.ObjectWriter
                     Alignment = 0u,
                     EntrySize = (uint)sizeof(uint),
                 };
-                sectionHeader.Write<TSize>(outputFileStream);
+                sectionHeader.Write<TSize>(outputFileStream, _isBigEndian);
             }
         }
 
@@ -963,7 +1069,7 @@ namespace ILCompiler.ObjectWriter
                     sizeof(ushort); // String table index
             }
 
-            public void Write<TSize>(Stream stream)
+            public void Write<TSize>(Stream stream, bool isBigEndian)
                 where TSize : struct, IBinaryInteger<TSize>
             {
                 Span<byte> buffer = stackalloc byte[GetSize<TSize>()];
@@ -971,22 +1077,22 @@ namespace ILCompiler.ObjectWriter
                 buffer.Clear();
                 Magic.CopyTo(buffer.Slice(0, Magic.Length));
                 buffer[4] = typeof(TSize) == typeof(uint) ? ELFCLASS32 : ELFCLASS64;
-                buffer[5] = ELFDATA2LSB;
+                buffer[5] = isBigEndian ? ELFDATA2MSB : ELFDATA2LSB;
                 buffer[6] = 1;
                 var tempBuffer = buffer.Slice(16);
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<ushort>)Type).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<ushort>)Machine).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<uint>)Version).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(EntryPoint).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(SegmentHeaderOffset).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(SectionHeaderOffset).WriteLittleEndian(tempBuffer));
-                BinaryPrimitives.WriteUInt32LittleEndian(tempBuffer, Flags);
-                BinaryPrimitives.WriteUInt16LittleEndian(tempBuffer.Slice(4), (ushort)buffer.Length);
-                BinaryPrimitives.WriteUInt16LittleEndian(tempBuffer.Slice(6), SegmentHeaderEntrySize);
-                BinaryPrimitives.WriteUInt16LittleEndian(tempBuffer.Slice(8), SegmentHeaderEntryCount);
-                BinaryPrimitives.WriteUInt16LittleEndian(tempBuffer.Slice(10), SectionHeaderEntrySize);
-                BinaryPrimitives.WriteUInt16LittleEndian(tempBuffer.Slice(12), SectionHeaderEntryCount);
-                BinaryPrimitives.WriteUInt16LittleEndian(tempBuffer.Slice(14), StringTableIndex);
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, Type, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, Machine, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, Version, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(EntryPoint), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(SegmentHeaderOffset), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(SectionHeaderOffset), isBigEndian));
+                WriteUInt32(tempBuffer, Flags, isBigEndian);
+                WriteUInt16(tempBuffer.Slice(4), (ushort)buffer.Length, isBigEndian);
+                WriteUInt16(tempBuffer.Slice(6), SegmentHeaderEntrySize, isBigEndian);
+                WriteUInt16(tempBuffer.Slice(8), SegmentHeaderEntryCount, isBigEndian);
+                WriteUInt16(tempBuffer.Slice(10), SectionHeaderEntrySize, isBigEndian);
+                WriteUInt16(tempBuffer.Slice(12), SectionHeaderEntryCount, isBigEndian);
+                WriteUInt16(tempBuffer.Slice(14), StringTableIndex, isBigEndian);
 
                 stream.Write(buffer);
             }
@@ -1021,22 +1127,22 @@ namespace ILCompiler.ObjectWriter
                     default(TSize).GetByteCount(); // Entry size
             }
 
-            public void Write<TSize>(Stream stream)
+            public void Write<TSize>(Stream stream, bool isBigEndian)
                 where TSize : struct, IBinaryInteger<TSize>
             {
                 Span<byte> buffer = stackalloc byte[GetSize<TSize>()];
                 var tempBuffer = buffer;
 
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<uint>)NameIndex).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<uint>)Type).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(Flags).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(Address).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(Offset).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(Size).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<uint>)Link).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(((IBinaryInteger<uint>)Info).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(Alignment).WriteLittleEndian(tempBuffer));
-                tempBuffer = tempBuffer.Slice(TSize.CreateChecked(EntrySize).WriteLittleEndian(tempBuffer));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, NameIndex, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, Type, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(Flags), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(Address), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(Offset), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(Size), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, Link, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, Info, isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(Alignment), isBigEndian));
+                tempBuffer = tempBuffer.Slice(WriteInteger(tempBuffer, TSize.CreateChecked(EntrySize), isBigEndian));
 
                 stream.Write(buffer);
             }
@@ -1057,7 +1163,7 @@ namespace ILCompiler.ObjectWriter
                 return typeof(TSize) == typeof(uint) ? 16 : 24;
             }
 
-            public void Write<TSize>(Stream stream, ElfStringTable stringTable)
+            public void Write<TSize>(Stream stream, ElfStringTable stringTable, bool isBigEndian)
                 where TSize : struct, IBinaryInteger<TSize>
             {
                 Span<byte> buffer = stackalloc byte[GetSize<TSize>()];
@@ -1067,22 +1173,22 @@ namespace ILCompiler.ObjectWriter
                     (ushort)SHN_XINDEX :
                     (Section is not null ? (ushort)Section.SectionIndex : (ushort)0u);
 
-                BinaryPrimitives.WriteUInt32LittleEndian(buffer, !Name.IsNull ? stringTable.GetStringOffset(Name) : 0);
+                WriteUInt32(buffer, !Name.IsNull ? stringTable.GetStringOffset(Name) : 0, isBigEndian);
                 if (typeof(TSize) == typeof(uint))
                 {
-                    TSize.CreateChecked(Value).WriteLittleEndian(buffer.Slice(4));
-                    TSize.CreateChecked(Size).WriteLittleEndian(buffer.Slice(8));
+                    WriteInteger(buffer.Slice(4), TSize.CreateChecked(Value), isBigEndian);
+                    WriteInteger(buffer.Slice(8), TSize.CreateChecked(Size), isBigEndian);
                     buffer[12] = Info;
                     buffer[13] = Other;
-                    BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(14), sectionIndex);
+                    WriteUInt16(buffer.Slice(14), sectionIndex, isBigEndian);
                 }
                 else
                 {
                     buffer[4] = Info;
                     buffer[5] = Other;
-                    BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(6), sectionIndex);
-                    BinaryPrimitives.WriteUInt64LittleEndian(buffer.Slice(8), Value);
-                    BinaryPrimitives.WriteUInt64LittleEndian(buffer.Slice(16), Size);
+                    WriteUInt16(buffer.Slice(6), sectionIndex, isBigEndian);
+                    WriteUInt64(buffer.Slice(8), Value, isBigEndian);
+                    WriteUInt64(buffer.Slice(16), Size, isBigEndian);
                 }
 
                 stream.Write(buffer);

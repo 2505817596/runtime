@@ -518,6 +518,7 @@ static Object* GcAllocInternal(MethodTable* pEEType, uint32_t uFlags, uintptr_t 
 
     size_t cbSize = pEEType->GetBaseSize();
 
+    bool treatAsArrayFallback = false;
     if (pEEType->HasComponentSize())
     {
         // Impose limits on maximum array length to prevent corner case integer overflow bugs
@@ -553,7 +554,16 @@ static Object* GcAllocInternal(MethodTable* pEEType, uint32_t uFlags, uintptr_t 
     }
     else
     {
-        ASSERT(numElements == 0);
+        if (numElements != 0)
+        {
+            cbSize = sizeof(Array) + ((size_t)numElements * sizeof(void*));
+            cbSize = ALIGN_UP(cbSize, sizeof(uintptr_t));
+            treatAsArrayFallback = true;
+        }
+        else
+        {
+            ASSERT(numElements == 0);
+        }
     }
 
     if ((cbSize >= RH_LARGE_OBJECT_SIZE) && (cbSize >= GCHeapUtilities::GetGCHeap()->GetLOHThreshold()))
@@ -618,7 +628,7 @@ static Object* GcAllocInternal(MethodTable* pEEType, uint32_t uFlags, uintptr_t 
         return NULL;
 
     pObject->SetMethodTable(pEEType);
-    if (pEEType->HasComponentSize())
+    if (pEEType->HasComponentSize() || treatAsArrayFallback)
     {
         ASSERT(numElements == (uint32_t)numElements);
         ((Array*)pObject)->SetNumComponents((uint32_t)numElements);
@@ -751,6 +761,12 @@ EXTERN_C void* QCALLTYPE RhRegisterFrozenSegment(void* pSection, size_t allocSiz
     ASSERT(allocSize <= commitSize);
     ASSERT(commitSize <= reservedSize);
 
+#if defined(TARGET_MIPS)
+    (void)allocSize;
+    (void)commitSize;
+    (void)reservedSize;
+    return (pSection != nullptr) ? pSection : (void*)1;
+#else
 #ifdef FEATURE_BASICFREEZE
     segment_info seginfo;
 
@@ -764,18 +780,39 @@ EXTERN_C void* QCALLTYPE RhRegisterFrozenSegment(void* pSection, size_t allocSiz
 #else // FEATURE_BASICFREEZE
     return NULL;
 #endif // FEATURE_BASICFREEZE
+#endif // TARGET_MIPS
 }
 
 EXTERN_C void QCALLTYPE RhUpdateFrozenSegment(void* pSegmentHandle, uint8_t* allocated, uint8_t* committed)
 {
     ASSERT(allocated <= committed);
 
+#if defined(TARGET_MIPS)
+    (void)pSegmentHandle;
+    (void)allocated;
+    (void)committed;
+#else
+#ifdef FEATURE_BASICFREEZE
     GCHeapUtilities::GetGCHeap()->UpdateFrozenSegment((segment_handle)pSegmentHandle, allocated, committed);
+#else
+    (void)pSegmentHandle;
+    (void)allocated;
+    (void)committed;
+#endif
+#endif
 }
 
 EXTERN_C void QCALLTYPE RhUnregisterFrozenSegment(void* pSegmentHandle)
 {
+#if defined(TARGET_MIPS)
+    (void)pSegmentHandle;
+#else
+#ifdef FEATURE_BASICFREEZE
     GCHeapUtilities::GetGCHeap()->UnregisterFrozenSegment((segment_handle)pSegmentHandle);
+#else
+    (void)pSegmentHandle;
+#endif
+#endif
 }
 
 FCIMPL1(uint32_t, RhGetGCDescSize, MethodTable* pMT)

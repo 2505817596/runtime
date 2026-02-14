@@ -20,9 +20,11 @@ namespace ILCompiler.ObjectWriter
 
         // File endianness
         public const byte ELFDATA2LSB = 1;
+        public const byte ELFDATA2MSB = 2;
 
         // Architecture
         public const ushort EM_386 = 3;
+        public const ushort EM_MIPS = 8;
         public const ushort EM_ARM = 40;
         public const ushort EM_X86_64 = 62;
         public const ushort EM_AARCH64 = 183;
@@ -134,6 +136,14 @@ namespace ILCompiler.ObjectWriter
         public const uint R_386_TLS_DESC_CALL = 40;
         public const uint R_386_TLS_DESC = 41;
         public const uint R_386_IRELATIVE = 42;
+
+        // Relocations (mips32)
+        public const uint R_MIPS_NONE = 0;
+        public const uint R_MIPS_16 = 1;
+        public const uint R_MIPS_32 = 2;
+        public const uint R_MIPS_REL32 = 3;
+        public const uint R_MIPS_TLS_GD = 42;
+        public const uint R_MIPS_TLS_TPREL32 = 47;
 
         // Relocations (x64)
         public const uint R_X86_64_NONE = 0;

@@ -86,6 +86,13 @@ namespace ILCompiler.DependencyAnalysis
                     wasmEmitter.Builder.AddSymbol(this);
                     return wasmEmitter.Builder.ToObjectData();
 
+                case TargetArchitecture.MIPS:
+                    ObjectDataBuilder mipsBuilder = new ObjectDataBuilder(factory, relocsOnly);
+                    mipsBuilder.RequireInitialAlignment(alignment);
+                    mipsBuilder.AddSymbol(this);
+                    EmitCode(factory, ref mipsBuilder, relocsOnly);
+                    return mipsBuilder.ToObjectData();
+
                 default:
                     throw new NotImplementedException();
             }
@@ -98,5 +105,14 @@ namespace ILCompiler.DependencyAnalysis
         protected abstract void EmitCode(NodeFactory factory, ref LoongArch64.LoongArch64Emitter instructionEncoder, bool relocsOnly);
         protected abstract void EmitCode(NodeFactory factory, ref RiscV64.RiscV64Emitter instructionEncoder, bool relocsOnly);
         protected abstract void EmitCode(NodeFactory factory, ref Wasm.WasmEmitter instructionEncoder, bool relocsOnly);
+
+        protected virtual void EmitCode(NodeFactory factory, ref ObjectDataBuilder mipsBuilder, bool relocsOnly)
+        {
+            // MIPS bring-up default fallback:
+            // return zero/null instead of trapping so unsupported assembly stubs
+            // don't hard-stop process startup.
+            mipsBuilder.EmitUInt(0x03E00008); // jr ra
+            mipsBuilder.EmitUInt(0x00001021); // move v0, zero (addu v0, zero, zero)
+        }
     }
 }

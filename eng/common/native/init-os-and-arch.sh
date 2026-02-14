@@ -49,6 +49,14 @@ case "$CPUName" in
         arch=riscv64
         ;;
 
+    mips|mipseb)
+        arch=mips
+        ;;
+
+    mips64|mips64el)
+        arch=mips64
+        ;;
+
     amd64|x86_64)
         arch=x64
         ;;

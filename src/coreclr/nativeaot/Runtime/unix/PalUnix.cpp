@@ -91,6 +91,13 @@ static const int tccMicroSecondsToNanoSeconds = 1000;
 
 void RhFailFast()
 {
+    if (getenv("DOTNET_MIPS_TRACE_FAILFAST") != nullptr)
+    {
+        void* caller = __builtin_return_address(0);
+        fprintf(stderr, "MIPS-RHFAILFAST caller=%p pid=%d\n", caller, getpid());
+        fflush(stderr);
+    }
+
     // Causes creation of a crash dump if enabled
     PalCreateCrashDumpIfEnabled();
 
@@ -244,13 +251,15 @@ class UnixEvent
     bool m_manualReset;
     bool m_state;
     bool m_isValid;
+    bool m_useMonotonicClock;
 
 public:
 
     UnixEvent(bool manualReset, bool initialState)
     : m_manualReset(manualReset),
       m_state(initialState),
-      m_isValid(false)
+      m_isValid(false),
+      m_useMonotonicClock(false)
     {
     }
 
@@ -267,12 +276,19 @@ public:
         PthreadCondAttrHolder attrsHolder(&attrs);
 
 #if HAVE_PTHREAD_CONDATTR_SETCLOCK && !HAVE_CLOCK_GETTIME_NSEC_NP
-        // Ensure that the pthread_cond_timedwait will use CLOCK_MONOTONIC
-        st = pthread_condattr_setclock(&attrs, CLOCK_MONOTONIC);
-        if (st != 0)
+        // Use CLOCK_MONOTONIC when available. Some MIPS user-mode environments
+        // report ENOSYS for clock_gettime(CLOCK_MONOTONIC), so keep REALTIME fallback.
+        timespec monotonicProbe;
+        if (clock_gettime(CLOCK_MONOTONIC, &monotonicProbe) == 0)
         {
-            ASSERT_UNCONDITIONALLY("Failed to set UnixEvent condition variable wait clock");
-            return false;
+            st = pthread_condattr_setclock(&attrs, CLOCK_MONOTONIC);
+            if (st != 0)
+            {
+                ASSERT_UNCONDITIONALLY("Failed to set UnixEvent condition variable wait clock");
+                return false;
+            }
+
+            m_useMonotonicClock = true;
         }
 #endif // HAVE_PTHREAD_CONDATTR_SETCLOCK && !HAVE_CLOCK_GETTIME_NSEC_NP
 
@@ -330,7 +346,19 @@ public:
 #elif HAVE_PTHREAD_CONDATTR_SETCLOCK
         if (milliseconds != INFINITE)
         {
-            clock_gettime(CLOCK_MONOTONIC, &endTime);
+            clockid_t waitClock = m_useMonotonicClock ? CLOCK_MONOTONIC : CLOCK_REALTIME;
+            if (clock_gettime(waitClock, &endTime) != 0)
+            {
+                timeval tv;
+                if (gettimeofday(&tv, NULL) != 0)
+                {
+                    return WAIT_FAILED;
+                }
+
+                endTime.tv_sec = tv.tv_sec;
+                endTime.tv_nsec = tv.tv_usec * 1000;
+            }
+
             TimeSpecAdd(&endTime, milliseconds);
         }
 #else
@@ -671,12 +699,16 @@ void PalSleep(uint32_t milliseconds)
 {
 #if HAVE_CLOCK_NANOSLEEP
     timespec endTime;
-    clock_gettime(CLOCK_MONOTONIC, &endTime);
-    TimeSpecAdd(&endTime, milliseconds);
-    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &endTime, NULL) == EINTR)
+    if (clock_gettime(CLOCK_MONOTONIC, &endTime) == 0)
     {
+        TimeSpecAdd(&endTime, milliseconds);
+        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &endTime, NULL) == EINTR)
+        {
+        }
+        return;
     }
 #else // HAVE_CLOCK_NANOSLEEP
+#endif // HAVE_CLOCK_NANOSLEEP
     timespec requested;
     requested.tv_sec = milliseconds / tccSecondsToMilliSeconds;
     requested.tv_nsec = (milliseconds - requested.tv_sec * tccSecondsToMilliSeconds) * tccMilliSecondsToNanoSeconds;
@@ -686,11 +718,46 @@ void PalSleep(uint32_t milliseconds)
     {
         requested = remaining;
     }
-#endif // HAVE_CLOCK_NANOSLEEP
 }
 
 UInt32_BOOL __stdcall PalSwitchToThread()
 {
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+    if (getenv("DOTNET_MIPS_TRACE_YIELD_SPIN") != nullptr)
+    {
+        static uint64_t s_yieldCount = 0;
+        s_yieldCount++;
+
+        if ((s_yieldCount <= 32) || ((s_yieldCount & ((1ull << 20) - 1)) == 0))
+        {
+            void* caller0 = __builtin_return_address(0);
+            void* caller1 = nullptr;
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wframe-address"
+            caller1 = __builtin_return_address(1);
+#pragma GCC diagnostic pop
+#endif
+            uintptr_t* spWords = nullptr;
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+            __asm__ volatile("move %0, $sp" : "=r"(spWords));
+#endif
+            fprintf(stderr, "MIPS-YIELD-SPIN count=%llu caller0=%p caller1=%p sp=%p s0=%p s1=%p s2=%p s3=%p pid=%d pthread=%p\n",
+                (unsigned long long)s_yieldCount,
+                caller0,
+                caller1,
+                (void*)spWords,
+                spWords != nullptr ? (void*)spWords[0] : nullptr,
+                spWords != nullptr ? (void*)spWords[1] : nullptr,
+                spWords != nullptr ? (void*)spWords[2] : nullptr,
+                spWords != nullptr ? (void*)spWords[3] : nullptr,
+                getpid(),
+                (void*)pthread_self());
+            fflush(stderr);
+        }
+    }
+#endif
+
     // sched_yield yields to another thread in the current process.
     sched_yield();
 

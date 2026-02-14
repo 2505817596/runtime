@@ -146,6 +146,9 @@ namespace System.Runtime.CompilerServices
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static CastResult TryGet(int[] table, nuint source, nuint target)
         {
+#if TARGET_MIPS
+            return CastResult.MaybeCast;
+#else
             // table is always initialized and is not null.
             ref int tableData = ref TableData(table);
 
@@ -203,6 +206,7 @@ namespace System.Runtime.CompilerServices
                 index = (index + i) & TableMask(ref tableData);
             }
             return CastResult.MaybeCast;
+#endif
         }
 
         // the rest is the support for updating the cache.
@@ -258,6 +262,9 @@ namespace System.Runtime.CompilerServices
 
         internal void TrySet(nuint source, nuint target, bool result)
         {
+#if TARGET_MIPS
+            return;
+#else
             int bucket;
             ref int tableData = ref *(int*)0;
 
@@ -378,6 +385,7 @@ namespace System.Runtime.CompilerServices
                     Volatile.Write(ref pEntry._version, newVersion + 1);
                 }
             }
+#endif
         }
 
         private static int CacheElementCount(ref int tableData)

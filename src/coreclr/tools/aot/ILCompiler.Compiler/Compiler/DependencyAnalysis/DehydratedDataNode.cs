@@ -58,6 +58,8 @@ namespace ILCompiler.DependencyAnalysis
             if (relocsOnly)
                 return new ObjectData(Array.Empty<byte>(), Array.Empty<Relocation>(), 1, Array.Empty<ISymbolDefinitionNode>());
 
+            bool isBigEndianTarget = factory.Target.Architecture is TargetArchitecture.MIPS;
+
             ObjectDataBuilder builder = new ObjectDataBuilder(factory, relocsOnly);
             builder.AddSymbol(this);
 
@@ -212,7 +214,7 @@ namespace ILCompiler.DependencyAnalysis
                         {
                             fixed (byte* pData = &o.Data[reloc.Offset])
                             {
-                                delta = Relocation.ReadValue(reloc.RelocType, pData);
+                                delta = Relocation.ReadValue(reloc.RelocType, pData, isBigEndianTarget);
                             }
                         }
 
@@ -276,7 +278,7 @@ namespace ILCompiler.DependencyAnalysis
                                     {
                                         fixed (byte* pData = &o.Data[reloc.Offset])
                                         {
-                                            delta = Relocation.ReadValue(reloc.RelocType, pData);
+                                            delta = Relocation.ReadValue(reloc.RelocType, pData, isBigEndianTarget);
                                         }
                                     }
 

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.26)
+cmake_minimum_required(VERSION 3.22)
 
 # Set the project name
 project(CoreCLR)
@@ -85,6 +85,18 @@ if(NOT CLR_CROSS_COMPONENTS_BUILD)
     set(CORERUN_LIBS_ONLY 1)
   endif()
   add_subdirectory(${CLR_SRC_NATIVE_DIR}/libs libs-native)
+endif()
+
+option(CLR_CMAKE_MIPS_NATIVEAOT_ONLY "Configure NativeAOT-only graph for mips bring-up." OFF)
+option(CLR_CMAKE_MIPS_ENABLE_JIT_EXPERIMENTAL "Enable experimental JIT graph for mips targets." OFF)
+if(CLR_CMAKE_MIPS_NATIVEAOT_ONLY)
+  include_directories("${CLR_ARTIFACTS_OBJ_DIR}")
+  add_subdirectory(${CLR_SRC_NATIVE_DIR}/minipal shared_minipal)
+  add_subdirectory(minipal)
+  if(NOT CLR_CROSS_COMPONENTS_BUILD)
+    add_subdirectory(nativeaot)
+  endif()
+  return()
 endif()
 
 #-----------------------------------------
@@ -284,21 +296,28 @@ if (CLR_CMAKE_BUILD_TOOLS)
 endif(CLR_CMAKE_BUILD_TOOLS)
 add_subdirectory(gcinfo)
 
-if (NOT CLR_CMAKE_TARGET_ARCH_WASM)
+set(CLR_CMAKE_DISABLE_JIT FALSE)
+if(CLR_CMAKE_TARGET_ARCH_WASM)
+  set(CLR_CMAKE_DISABLE_JIT TRUE)
+elseif((CLR_CMAKE_TARGET_ARCH_MIPS OR CLR_CMAKE_TARGET_ARCH_MIPS64) AND (NOT CLR_CMAKE_MIPS_ENABLE_JIT_EXPERIMENTAL))
+  set(CLR_CMAKE_DISABLE_JIT TRUE)
+endif()
+
+if (NOT CLR_CMAKE_DISABLE_JIT)
   add_subdirectory(jit)
 endif()
 
 add_subdirectory(vm)
 add_subdirectory(md)
 
-if (NOT CLR_CMAKE_TARGET_ARCH_WASM)
+if (NOT CLR_CMAKE_TARGET_ARCH_WASM AND NOT CLR_CMAKE_TARGET_ARCH_MIPS AND NOT CLR_CMAKE_TARGET_ARCH_MIPS64)
   add_subdirectory(debug)
 endif()
 
 add_subdirectory(binder)
 add_subdirectory(dlls)
 
-if (NOT CLR_CMAKE_TARGET_ARCH_WASM)
+if (NOT CLR_CMAKE_TARGET_ARCH_WASM AND NOT CLR_CMAKE_TARGET_ARCH_MIPS AND NOT CLR_CMAKE_TARGET_ARCH_MIPS64)
   add_subdirectory(unwinder)
   add_subdirectory(interop)
 endif()

@@ -89,7 +89,7 @@ inline void SetRegdisplayPCTAddr(REGDISPLAY *display, TADDR addr)
 }
 #endif
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
 struct REGDISPLAY
 {

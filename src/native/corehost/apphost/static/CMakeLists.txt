@@ -266,13 +266,23 @@ endif()
 
 set_property(TARGET singlefilehost PROPERTY ENABLE_EXPORTS 1)
 
-target_link_libraries(
-    singlefilehost
-    PRIVATE
-    ${NATIVE_LIBS}
-
-    $<LINK_LIBRARY:WHOLE_ARCHIVE,runtimeinfo>
-)
+if(CMAKE_VERSION VERSION_LESS "3.24")
+    target_link_libraries(
+        singlefilehost
+        PRIVATE
+        ${NATIVE_LIBS}
+        -Wl,--whole-archive
+        runtimeinfo
+        -Wl,--no-whole-archive
+    )
+else()
+    target_link_libraries(
+        singlefilehost
+        PRIVATE
+        ${NATIVE_LIBS}
+        $<LINK_LIBRARY:WHOLE_ARCHIVE,runtimeinfo>
+    )
+endif()
 
 target_link_libraries(singlefilehost PRIVATE hostmisc)
 

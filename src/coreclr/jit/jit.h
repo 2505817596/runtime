@@ -139,6 +139,9 @@
 #if defined(TARGET_ARM64)
 #error Cannot define both TARGET_X86 and TARGET_ARM64
 #endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_X86 and TARGET_MIPS
+#endif
 #if defined(TARGET_LOONGARCH64)
 #error Cannot define both TARGET_X86 and TARGET_LOONGARCH64
 #endif
@@ -157,6 +160,9 @@
 #endif
 #if defined(TARGET_ARM64)
 #error Cannot define both TARGET_AMD64 and TARGET_ARM64
+#endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_AMD64 and TARGET_MIPS
 #endif
 #if defined(TARGET_LOONGARCH64)
 #error Cannot define both TARGET_AMD64 and TARGET_LOONGARCH64
@@ -177,6 +183,9 @@
 #if defined(TARGET_ARM64)
 #error Cannot define both TARGET_ARM and TARGET_ARM64
 #endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_ARM and TARGET_MIPS
+#endif
 #if defined(TARGET_LOONGARCH64)
 #error Cannot define both TARGET_ARM and TARGET_LOONGARCH64
 #endif
@@ -196,6 +205,9 @@
 #if defined(TARGET_ARM)
 #error Cannot define both TARGET_ARM64 and TARGET_ARM
 #endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_ARM64 and TARGET_MIPS
+#endif
 #if defined(TARGET_LOONGARCH64)
 #error Cannot define both TARGET_ARM64 and TARGET_LOONGARCH64
 #endif
@@ -204,6 +216,28 @@
 #endif
 #if defined(TARGET_WASM32)
 #error Cannot define both TARGET_ARM64 and TARGET_WASM32
+#endif
+#elif defined(TARGET_MIPS)
+#if defined(TARGET_X86)
+#error Cannot define both TARGET_MIPS and TARGET_X86
+#endif
+#if defined(TARGET_AMD64)
+#error Cannot define both TARGET_MIPS and TARGET_AMD64
+#endif
+#if defined(TARGET_ARM)
+#error Cannot define both TARGET_MIPS and TARGET_ARM
+#endif
+#if defined(TARGET_ARM64)
+#error Cannot define both TARGET_MIPS and TARGET_ARM64
+#endif
+#if defined(TARGET_LOONGARCH64)
+#error Cannot define both TARGET_MIPS and TARGET_LOONGARCH64
+#endif
+#if defined(TARGET_RISCV64)
+#error Cannot define both TARGET_MIPS and TARGET_RISCV64
+#endif
+#if defined(TARGET_WASM32)
+#error Cannot define both TARGET_MIPS and TARGET_WASM32
 #endif
 #elif defined(TARGET_LOONGARCH64)
 #if defined(TARGET_X86)
@@ -217,6 +251,9 @@
 #endif
 #if defined(TARGET_ARM64)
 #error Cannot define both TARGET_LOONGARCH64 and TARGET_ARM64
+#endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_LOONGARCH64 and TARGET_MIPS
 #endif
 #if defined(TARGET_RISCV64)
 #error Cannot define both TARGET_LOONGARCH64 and TARGET_RISCV64
@@ -236,6 +273,9 @@
 #endif
 #if defined(TARGET_ARM64)
 #error Cannot define both TARGET_RISCV64 and TARGET_ARM64
+#endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_RISCV64 and TARGET_MIPS
 #endif
 #if defined(TARGET_LOONGARCH64)
 #error Cannot define both TARGET_RISCV64 and TARGET_LOONGARCH64
@@ -257,6 +297,9 @@
 #if defined(TARGET_ARM64)
 #error Cannot define both TARGET_WASM32 and TARGET_ARM64
 #endif
+#if defined(TARGET_MIPS)
+#error Cannot define both TARGET_WASM32 and TARGET_MIPS
+#endif
 #if defined(TARGET_LOONGARCH64)
 #error Cannot define both TARGET_WASM32 and TARGET_LOONGARCH64
 #endif
@@ -275,6 +318,9 @@
 #ifdef TARGET_ARM
 #error Cannot define both TARGET_ARM and TARGET_64BIT
 #endif // TARGET_ARM
+#ifdef TARGET_MIPS
+#error Cannot define both TARGET_MIPS and TARGET_64BIT
+#endif // TARGET_MIPS
 #ifdef TARGET_WASM32
 #error Cannot define both TARGET_WASM32 and TARGET_64BIT
 #endif // TARGET_ARM

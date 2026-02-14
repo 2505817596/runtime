@@ -22,6 +22,11 @@ namespace System.Text
         {
             ArgumentNullException.ThrowIfNull(replacement);
 
+#if TARGET_MIPS
+            _strDefault = replacement;
+            return;
+#endif
+
             // Make sure it doesn't have bad surrogate pairs
             bool bFoundHigh = false;
             foreach (char c in replacement)

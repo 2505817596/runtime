@@ -11,6 +11,7 @@ namespace Internal.TypeSystem
         Unknown,
         ARM,
         ARM64,
+        MIPS,
         X64,
         X86,
         Wasm32,

@@ -62,6 +62,14 @@ if (CLR_CMAKE_TARGET_UNIX AND NOT CLR_CMAKE_TARGET_ARCH_WASM)
     )
 endif()
 
+if (CLR_CMAKE_TARGET_ARCH_MIPS OR CLR_CMAKE_TARGET_ARCH_MIPS64)
+    list(APPEND COMMON_RUNTIME_SOURCES
+        clrgc.disabled.cpp
+        disabledruntimeeventinternal.cpp
+        mips/MipsShim.cpp
+    )
+endif()
+
 set(SERVER_GC_SOURCES
     ${GC_DIR}/gceesvr.cpp
     ${GC_DIR}/gcsvr.cpp
@@ -255,8 +263,12 @@ convert_to_absolute_path(ARCH_SOURCES_DIR ${ARCH_SOURCES_DIR})
 include_directories(${ARCH_SOURCES_DIR})
 
 if(NOT CLR_CMAKE_TARGET_ARCH_WASM)
-  set(FEATURE_PERFTRACING 1)
-  set(FEATURE_EVENT_TRACE 1)
+  if(NOT DEFINED FEATURE_PERFTRACING)
+    set(FEATURE_PERFTRACING 1)
+  endif()
+  if(NOT DEFINED FEATURE_EVENT_TRACE)
+    set(FEATURE_EVENT_TRACE 1)
+  endif()
 endif()
 
 if(FEATURE_PERFTRACING)
@@ -337,10 +349,10 @@ convert_to_absolute_path(RUNTIME_SOURCES_ARCH_ASM ${RUNTIME_SOURCES_ARCH_ASM})
 convert_to_absolute_path(VXSORT_SOURCES ${VXSORT_SOURCES})
 convert_to_absolute_path(DUMMY_VXSORT_SOURCES ${DUMMY_VXSORT_SOURCES})
 
-if(NOT CLR_CMAKE_TARGET_ARCH_WASM)
-  add_subdirectory(Full)
-else()
+if(CLR_CMAKE_TARGET_ARCH_WASM OR CLR_CMAKE_TARGET_ARCH_MIPS OR CLR_CMAKE_TARGET_ARCH_MIPS64)
   add_subdirectory(Portable)
+else()
+  add_subdirectory(Full)
 endif()
 
 if(FEATURE_PERFTRACING)

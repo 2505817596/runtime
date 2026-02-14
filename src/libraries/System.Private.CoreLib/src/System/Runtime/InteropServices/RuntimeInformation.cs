@@ -46,6 +46,8 @@ namespace System.Runtime.InteropServices
             => Architecture.Ppc64le
 #elif TARGET_RISCV64
             => Architecture.RiscV64
+#elif TARGET_MIPS
+            => Architecture.X86
 #else
 #error Unknown Architecture
 #endif

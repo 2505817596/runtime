@@ -125,6 +125,10 @@ namespace ILCompiler.ObjectWriter
                         regNum = ((regNum - 16) / 2) + 256; // FP
                     return regNum;
 
+                case TargetArchitecture.MIPS:
+                    // MIPS DWARF register numbers are aligned with GPR numbering for core integer regs.
+                    return regNum;
+
                 case TargetArchitecture.X64:
                     return (RegNumAmd64)regNum switch
                     {

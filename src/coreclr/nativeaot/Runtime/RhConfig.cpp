@@ -128,6 +128,9 @@ bool RhConfig::ReadConfigValue(_In_z_ const char *name, uint64_t* pValue, bool d
     if (Environment::TryGetIntegerValue(name, pValue, decimal))
         return true;
 
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+    return false;
+#else
     // Check the embedded configuration
     const char *embeddedValue = nullptr;
     if (GetEmbeddedVariable(&g_compilerEmbeddedSettingsBlob, name, true, &embeddedValue))
@@ -137,10 +140,14 @@ bool RhConfig::ReadConfigValue(_In_z_ const char *name, uint64_t* pValue, bool d
     }
 
     return false;
+#endif
 }
 
 bool RhConfig::ReadKnobUInt64Value(_In_z_ const char *name, uint64_t* pValue)
 {
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+    return false;
+#else
     const char *embeddedValue = nullptr;
     if (GetEmbeddedVariable(&g_compilerEmbeddedKnobsBlob, name, false, &embeddedValue))
     {
@@ -149,10 +156,14 @@ bool RhConfig::ReadKnobUInt64Value(_In_z_ const char *name, uint64_t* pValue)
     }
 
     return false;
+#endif
 }
 
 bool RhConfig::ReadKnobBooleanValue(_In_z_ const char *name, bool* pValue)
 {
+#if defined(TARGET_MIPS) || defined(TARGET_MIPS64)
+    return false;
+#else
     const char *embeddedValue = nullptr;
     if (GetEmbeddedVariable(&g_compilerEmbeddedKnobsBlob, name, false, &embeddedValue))
     {
@@ -161,6 +172,7 @@ bool RhConfig::ReadKnobBooleanValue(_In_z_ const char *name, bool* pValue)
     }
 
     return false;
+#endif
 }
 
 char** RhConfig::GetKnobNames()

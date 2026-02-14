@@ -1439,7 +1439,8 @@ FCIMPLEND
 FCIMPL1(void, RhpPInvokeReturn2, PInvokeTransitionFrame* pFrame)
 {
     //reenter cooperative mode
-    pFrame->m_pThread->InlinePInvokeReturn(pFrame);
+    Thread * pCurThread = ThreadStore::RawGetCurrentThread();
+    pCurThread->InlinePInvokeReturn(pFrame);
 }
 FCIMPLEND
 

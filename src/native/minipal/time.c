@@ -102,7 +102,13 @@ int64_t minipal_hires_ticks(void)
     int result = clock_gettime(CLOCK_MONOTONIC, &ts);
     if (result != 0)
     {
+        struct timeval tv;
+        if (gettimeofday(&tv, NULL) == 0)
+        {
+            return ((int64_t)(tv.tv_sec) * (int64_t)(tccSecondsToNanoSeconds)) + ((int64_t)(tv.tv_usec) * 1000);
+        }
         assert(!"clock_gettime(CLOCK_MONOTONIC) failed");
+        return 0;
     }
 
     return ((int64_t)(ts.tv_sec) * (int64_t)(tccSecondsToNanoSeconds)) + (int64_t)(ts.tv_nsec);
@@ -132,11 +138,17 @@ int64_t minipal_lowres_ticks(void)
     int result = clock_gettime(clockType, &ts);
     if (result != 0)
     {
+        struct timeval tv;
+        if (gettimeofday(&tv, NULL) == 0)
+        {
+            return ((int64_t)(tv.tv_sec) * (int64_t)(tccSecondsToMilliSeconds)) + ((int64_t)(tv.tv_usec) / 1000);
+        }
 #if HAVE_CLOCK_MONOTONIC_COARSE && !defined(__EMSCRIPTEN__)
         assert(!"clock_gettime(CLOCK_MONOTONIC_COARSE) failed");
 #else
         assert(!"clock_gettime(CLOCK_MONOTONIC) failed");
 #endif
+        return 0;
     }
 
     return ((int64_t)(ts.tv_sec) * (int64_t)(tccSecondsToMilliSeconds)) + ((int64_t)(ts.tv_nsec) / (int64_t)(tccMilliSecondsToNanoSeconds));
@@ -150,7 +162,14 @@ uint64_t minipal_get_system_time(void)
     struct timespec ts;
     if (clock_gettime(CLOCK_REALTIME, &ts) != 0)
     {
+        struct timeval tv;
+        if (gettimeofday(&tv, NULL) == 0)
+        {
+            const uint64_t SECS_BETWEEN_1601_AND_1970_EPOCHS = 11644473600LL;
+            return ((uint64_t)(tv.tv_sec) + SECS_BETWEEN_1601_AND_1970_EPOCHS) * tccSecondsTo100NS + ((uint64_t)tv.tv_usec * 10);
+        }
         assert(!"clock_gettime(CLOCK_REALTIME) failed");
+        return 0;
     }
 
     const uint64_t SECS_BETWEEN_1601_AND_1970_EPOCHS = 11644473600LL;

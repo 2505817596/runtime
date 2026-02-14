@@ -204,59 +204,48 @@ namespace System.Threading
 
         public int Id => _managedThreadId;
 
+        private static int s_nextManagedThreadId = IdNone;
+
         public static int AllocateId()
         {
-            if (s_idDispenser == null)
-                Interlocked.CompareExchange(ref s_idDispenser, ImmutableIdDispenser.Empty, null);
-
-            Debug.Assert(s_idDispenser != null);
-
-            int id;
-
-            var priorIdDispenser = Volatile.Read(ref s_idDispenser);
-            for (; ; )
+            int id = Interlocked.Increment(ref s_nextManagedThreadId);
+            if (id == IdNone)
             {
-                var updatedIdDispenser = priorIdDispenser.AllocateId(out id);
-                var interlockedResult = Interlocked.CompareExchange(ref s_idDispenser, updatedIdDispenser, priorIdDispenser);
-                if (object.ReferenceEquals(priorIdDispenser, interlockedResult))
-                    break;
-                priorIdDispenser = interlockedResult; // we already have a volatile read that we can reuse for the next loop
+                id = Interlocked.Increment(ref s_nextManagedThreadId);
             }
-
-            Debug.Assert(id != IdNone);
 
             return id;
         }
 
         public static void RecycleId(int id)
         {
-            if (id == IdNone)
-            {
-                return;
-            }
-
-            var priorIdDispenser = Volatile.Read(ref s_idDispenser);
-            for (; ; )
-            {
-                var updatedIdDispenser = s_idDispenser.RecycleId(id);
-                var interlockedResult = Interlocked.CompareExchange(ref s_idDispenser, updatedIdDispenser, priorIdDispenser);
-                if (object.ReferenceEquals(priorIdDispenser, interlockedResult))
-                    break;
-                priorIdDispenser = interlockedResult; // we already have a volatile read that we can reuse for the next loop
-            }
+            return;
         }
 
-        internal static int CurrentManagedThreadIdUnchecked => t_currentManagedThreadId;
+        internal static int CurrentManagedThreadIdUnchecked
+        {
+            get
+            {
+                int currentManagedThreadId = t_currentManagedThreadId;
+                if (currentManagedThreadId == IdNone)
+                {
+                    currentManagedThreadId = MakeForCurrentThread();
+                }
+                return currentManagedThreadId;
+            }
+        }
 
         public static int Current
         {
             get
             {
                 int currentManagedThreadId = t_currentManagedThreadId;
-                if (currentManagedThreadId == IdNone)
-                    return MakeForCurrentThread();
-                else
+                if (currentManagedThreadId != IdNone)
+                {
                     return currentManagedThreadId;
+                }
+
+                return MakeForCurrentThread();
             }
         }
 

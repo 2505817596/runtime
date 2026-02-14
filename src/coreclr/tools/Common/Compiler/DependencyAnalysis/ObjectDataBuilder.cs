@@ -86,27 +86,62 @@ namespace ILCompiler.DependencyAnalysis
 
         public void EmitShort(short emit)
         {
-            BinaryPrimitives.WriteInt16LittleEndian(_data.AppendSpan(sizeof(short)), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteInt16BigEndian(_data.AppendSpan(sizeof(short)), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(_data.AppendSpan(sizeof(short)), emit);
+            }
         }
 
         public void EmitUShort(ushort emit)
         {
-            BinaryPrimitives.WriteUInt16LittleEndian(_data.AppendSpan(sizeof(ushort)), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(_data.AppendSpan(sizeof(ushort)), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(_data.AppendSpan(sizeof(ushort)), emit);
+            }
         }
 
         public void EmitInt(int emit)
         {
-            BinaryPrimitives.WriteInt32LittleEndian(_data.AppendSpan(sizeof(int)), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteInt32BigEndian(_data.AppendSpan(sizeof(int)), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(_data.AppendSpan(sizeof(int)), emit);
+            }
         }
 
         public void EmitUInt(uint emit)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(_data.AppendSpan(sizeof(uint)), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(_data.AppendSpan(sizeof(uint)), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(_data.AppendSpan(sizeof(uint)), emit);
+            }
         }
 
         public void EmitLong(long emit)
         {
-            BinaryPrimitives.WriteInt64LittleEndian(_data.AppendSpan(sizeof(long)), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteInt64BigEndian(_data.AppendSpan(sizeof(long)), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt64LittleEndian(_data.AppendSpan(sizeof(long)), emit);
+            }
         }
 
         public void EmitNaturalInt(int emit)
@@ -231,7 +266,14 @@ namespace ILCompiler.DependencyAnalysis
         public void EmitShort(Reservation reservation, short emit)
         {
             int offset = ReturnReservationTicket(reservation);
-            BinaryPrimitives.WriteInt16LittleEndian(_data.AsSpan(offset), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteInt16BigEndian(_data.AsSpan(offset), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(_data.AsSpan(offset), emit);
+            }
         }
 
         public Reservation ReserveInt()
@@ -242,13 +284,27 @@ namespace ILCompiler.DependencyAnalysis
         public void EmitInt(Reservation reservation, int emit)
         {
             int offset = ReturnReservationTicket(reservation);
-            BinaryPrimitives.WriteInt32LittleEndian(_data.AsSpan(offset), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteInt32BigEndian(_data.AsSpan(offset), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(_data.AsSpan(offset), emit);
+            }
         }
 
         public void EmitUInt(Reservation reservation, uint emit)
         {
             int offset = ReturnReservationTicket(reservation);
-            BinaryPrimitives.WriteUInt32LittleEndian(_data.AsSpan(offset), emit);
+            if (_target != null && _target.Architecture is TargetArchitecture.MIPS)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(_data.AsSpan(offset), emit);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(_data.AsSpan(offset), emit);
+            }
         }
 
         public void EmitReloc(ISymbolNode symbol, RelocType relocType, int delta = 0)
@@ -264,6 +320,8 @@ namespace ILCompiler.DependencyAnalysis
 
             _relocs.Add(new Relocation(relocType, _data.Count, symbol));
 
+            bool bigEndianTarget = _target != null && _target.Architecture is TargetArchitecture.MIPS;
+
             // And add space for the reloc
             switch (relocType)
             {
@@ -277,10 +335,24 @@ namespace ILCompiler.DependencyAnalysis
                 case RelocType.IMAGE_REL_FILE_ABSOLUTE:
                 case RelocType.IMAGE_REL_BASED_ADDR32NB:
                 case RelocType.IMAGE_REL_SYMBOL_SIZE:
-                    EmitInt(delta);
+                    if (bigEndianTarget)
+                    {
+                        BinaryPrimitives.WriteInt32BigEndian(_data.AppendSpan(sizeof(int)), delta);
+                    }
+                    else
+                    {
+                        EmitInt(delta);
+                    }
                     break;
                 case RelocType.IMAGE_REL_BASED_DIR64:
-                    EmitLong(delta);
+                    if (bigEndianTarget)
+                    {
+                        BinaryPrimitives.WriteInt64BigEndian(_data.AppendSpan(sizeof(long)), delta);
+                    }
+                    else
+                    {
+                        EmitLong(delta);
+                    }
                     break;
                 case RelocType.IMAGE_REL_BASED_THUMB_BRANCH24:
                 case RelocType.IMAGE_REL_BASED_ARM64_BRANCH26:

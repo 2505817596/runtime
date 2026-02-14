@@ -124,7 +124,7 @@ struct NATIVE_CONTEXT
         lambda((size_t*)&R14());
         lambda((size_t*)&R15());
     }
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     uint64_t& Pc();
     uint64_t& Sp();
     uint64_t& Lr();

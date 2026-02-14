@@ -62,6 +62,24 @@
     <KnownRuntimePack Update="@(KnownRuntimePack->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName)')->WithMetadataValue('RuntimePackLabels', 'Mono')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
                       RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);wasi-wasm"
                       Condition="'$(UseLocalTargetingRuntimePack)' == 'true'" />
+    <KnownFrameworkReference Update="@(KnownFrameworkReference->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName)')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                             RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);linux-mips"
+                             Condition="'$(UseLocalTargetingRuntimePack)' == 'true'" />
+    <KnownRuntimePack Update="@(KnownRuntimePack->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName)')->WithMetadataValue('RuntimePackLabels', 'Mono')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                      RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);linux-mips"
+                      Condition="'$(UseLocalTargetingRuntimePack)' == 'true'" />
+    <KnownRuntimePack Update="@(KnownRuntimePack->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName)')->WithMetadataValue('RuntimePackLabels', 'NativeAOT')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                      RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);linux-mips"
+                      Condition="'$(UseLocalTargetingRuntimePack)' == 'true'" />
+    <KnownILCompilerPack Update="@(KnownILCompilerPack->WithMetadataValue('Identity', 'Microsoft.DotNet.ILCompiler')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                         ILCompilerRuntimeIdentifiers="%(ILCompilerRuntimeIdentifiers);linux-mips"
+                         Condition="'$(UseLocalILCompilerPack)' == 'true'" />
+    <KnownCrossgen2Pack Update="@(KnownCrossgen2Pack->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName).Crossgen2')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                        Crossgen2RuntimeIdentifiers="%(Crossgen2RuntimeIdentifiers);linux-mips"
+                        Condition="'$(UseLocalCrossgen2Pack)' == 'true'" />
+    <KnownAppHostPack Update="@(KnownAppHostPack->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName)')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                      AppHostRuntimeIdentifiers="%(AppHostRuntimeIdentifiers);linux-mips"
+                      Condition="'$(UseLocalAppHostPack)' == 'true'" />
     <KnownRuntimePack Include="$(LocalFrameworkOverrideName)"
                       TargetFramework="$(NetCoreAppCurrent)"
                       RuntimeFrameworkName="$(LocalFrameworkOverrideName)"

@@ -20,6 +20,9 @@ namespace System.Runtime
         [UnmanagedCallersOnly(EntryPoint = "ProcessFinalizers")]
         public static void ProcessFinalizers()
         {
+#if TARGET_MIPS
+            return;
+#endif
             while (true)
             {
                 // Wait until there's some work to be done. If true is returned we should finalize objects,

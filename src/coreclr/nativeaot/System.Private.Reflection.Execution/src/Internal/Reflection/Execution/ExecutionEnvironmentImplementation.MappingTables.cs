@@ -70,8 +70,12 @@ namespace Internal.Reflection.Execution
             Debug.Assert(!RuntimeAugments.IsGenericType(runtimeTypeHandle));
             if (!TypeLoaderEnvironment.TryGetMetadataForNamedType(runtimeTypeHandle, out QTypeDefinition qTypeDefinition))
             {
+#if TARGET_MIPS
+                return default;
+#else
                 // This should be unreachable unless there's a compiler bug
                 throw new InvalidOperationException();
+#endif
             }
             return qTypeDefinition;
         }

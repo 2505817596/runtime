@@ -5,6 +5,8 @@
 #include "instrsxarch.h"
 #elif defined(TARGET_ARM)
 #include "instrsarm.h"
+#elif defined(TARGET_MIPS)
+#include "instrsarm.h"
 #elif defined(TARGET_ARM64)
 #include "instrsarm64.h"
 #elif defined(TARGET_LOONGARCH64)

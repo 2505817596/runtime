@@ -247,13 +247,37 @@ namespace System
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static unsafe void MemmoveNative(ref byte dest, ref byte src, nuint len)
         {
+#if TARGET_MIPS
+            if (len == 0)
+                return;
+
+            nint offset = Unsafe.ByteOffset(ref src, ref dest);
+            if ((nuint)offset < len)
+            {
+                do
+                {
+                    len--;
+                    Unsafe.Add(ref dest, len) = Unsafe.Add(ref src, len);
+                } while (len != 0);
+                return;
+            }
+
+            nuint i = 0;
+            while (i < len)
+            {
+                Unsafe.Add(ref dest, i) = Unsafe.Add(ref src, i);
+                i++;
+            }
+#else
             fixed (byte* pDest = &dest)
             fixed (byte* pSrc = &src)
             {
                 memmove(pDest, pSrc, len);
             }
+#endif
         }
 
+#if !TARGET_MIPS
 #if MONO
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern unsafe void memmove(void* dest, void* src, nuint len);
@@ -263,6 +287,7 @@ namespace System
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         private static unsafe partial void* memmove(void* dest, void* src, nuint len);
 #pragma warning restore CS3016
+#endif
 #endif
 
         [Intrinsic] // Unrolled for small sizes

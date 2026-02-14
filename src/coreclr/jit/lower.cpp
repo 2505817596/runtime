@@ -21,6 +21,10 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #endif
 
 #include "lower.h"
+#ifdef TARGET_MIPS
+#include <cstdlib>
+#include <cstdio>
+#endif
 
 #if !defined(TARGET_64BIT)
 #include "decomposelongs.h"
@@ -355,6 +359,13 @@ bool Lowering::IsProfitableToSetZeroFlag(GenTree* op) const
 GenTree* Lowering::LowerNode(GenTree* node)
 {
     assert(node != nullptr);
+#ifdef TARGET_MIPS
+    static int s_mipsTraceLowering = -1;
+    if (s_mipsTraceLowering == -1)
+    {
+        s_mipsTraceLowering = (std::getenv("DOTNET_MIPS_TRACE_LOWERING") != nullptr) ? 1 : 0;
+    }
+#endif
     switch (node->gtOper)
     {
         case GT_NULLCHECK:
@@ -621,6 +632,18 @@ GenTree* Lowering::LowerNode(GenTree* node)
             FALLTHROUGH;
 
         case GT_STORE_LCL_FLD:
+#ifdef TARGET_MIPS
+            if ((s_mipsTraceLowering == 1) && node->OperIs(GT_STORE_LCL_VAR))
+            {
+                GenTree* result = LowerStoreLocCommon(node->AsLclVarCommon());
+                std::fprintf(stderr,
+                             "MIPS-LOWERNODE-STORE ret=%p node=%p nodeNext=%p op=%u\n",
+                             static_cast<void*>(result), static_cast<void*>(node), static_cast<void*>(node->gtNext),
+                             static_cast<unsigned>(node->OperGet()));
+                std::fflush(stderr);
+                return result;
+            }
+#endif
             return LowerStoreLocCommon(node->AsLclVarCommon());
 
 #if defined(TARGET_ARM64) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64)
@@ -5611,6 +5634,34 @@ GenTree* Lowering::LowerStoreLocCommon(GenTreeLclVarCommon* lclStore)
     LclVarDsc* varDsc        = comp->lvaGetDesc(lclStore);
     const bool srcIsMultiReg = src->IsMultiRegNode();
 
+#ifdef TARGET_MIPS
+    static int s_mipsTraceLowering = -1;
+    if (s_mipsTraceLowering == -1)
+    {
+        s_mipsTraceLowering = (std::getenv("DOTNET_MIPS_TRACE_LOWERING") != nullptr) ? 1 : 0;
+    }
+
+    auto checkSelfLoop = [&](const char* stage, GenTree* nextNode) {
+        if ((s_mipsTraceLowering == 1) && (lclStore->gtNext == lclStore))
+        {
+            const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+            if (methodName == nullptr)
+            {
+                methodName = "<unknown>";
+            }
+            std::fprintf(stderr,
+                         "MIPS-LOWER-STORE-SELFLOOP stage=%s lcl=%u store=%p prev=%p next=%p src=%p srcOp=%u retNext=%p method=%s\n",
+                         stage, static_cast<unsigned>(lclStore->GetLclNum()), static_cast<void*>(lclStore),
+                         static_cast<void*>(lclStore->gtPrev), static_cast<void*>(lclStore->gtNext),
+                         static_cast<void*>(src), static_cast<unsigned>(src->OperGet()), static_cast<void*>(nextNode),
+                         methodName);
+            std::fflush(stderr);
+            std::abort();
+        }
+    };
+    checkSelfLoop("entry", nullptr);
+#endif
+
     if (!srcIsMultiReg && varTypeIsStruct(varDsc))
     {
         // TODO-Cleanup: we want to check `varDsc->lvRegStruct` as the last condition instead of `!varDsc->lvPromoted`,
@@ -5687,7 +5738,17 @@ GenTree* Lowering::LowerStoreLocCommon(GenTreeLclVarCommon* lclStore)
                 lclStore->gtOp1            = spilledCall;
                 src                        = lclStore->gtOp1;
                 JITDUMP("lowering store lcl var/field has to spill call src.\n");
-                return LowerStoreLocCommon(lclStore);
+                GenTree* result = LowerStoreLocCommon(lclStore);
+#ifdef TARGET_MIPS
+                if (s_mipsTraceLowering == 1)
+                {
+                    std::fprintf(stderr, "MIPS-LOWER-STORE-RETURN stage=recursive result=%p node=%p nodeNext=%p\n",
+                                 static_cast<void*>(result), static_cast<void*>(lclStore),
+                                 static_cast<void*>(lclStore->gtNext));
+                    std::fflush(stderr);
+                }
+#endif
+                return result;
             }
 #endif // !WINDOWS_AMD64_ABI
             convertToStoreObj = false;
@@ -5778,11 +5839,39 @@ GenTree* Lowering::LowerStoreLocCommon(GenTreeLclVarCommon* lclStore)
             BlockRange().InsertBefore(objStore, addr);
             LowerNode(objStore);
 
+#ifdef TARGET_MIPS
+            if ((s_mipsTraceLowering == 1) && (objStore->gtNext == objStore))
+            {
+                const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+                if (methodName == nullptr)
+                {
+                    methodName = "<unknown>";
+                }
+                std::fprintf(stderr,
+                             "MIPS-LOWER-STORE-SELFLOOP stage=convertToStoreObj lcl=%u store=%p prev=%p next=%p src=%p srcOp=%u method=%s\n",
+                             static_cast<unsigned>(lclStore->GetLclNum()), static_cast<void*>(objStore),
+                             static_cast<void*>(objStore->gtPrev), static_cast<void*>(objStore->gtNext),
+                             static_cast<void*>(src), static_cast<unsigned>(src->OperGet()), methodName);
+                std::fflush(stderr);
+                std::abort();
+            }
+#endif
+
             JITDUMP("lowering store lcl var/field (after):\n");
             DISPTREERANGE(BlockRange(), objStore);
             JITDUMP("\n");
 
-            return objStore->gtNext;
+            GenTree* result = objStore->gtNext;
+#ifdef TARGET_MIPS
+            if (s_mipsTraceLowering == 1)
+            {
+                std::fprintf(stderr, "MIPS-LOWER-STORE-RETURN stage=convert result=%p node=%p nodeNext=%p\n",
+                             static_cast<void*>(result), static_cast<void*>(objStore),
+                             static_cast<void*>(objStore->gtNext));
+                std::fflush(stderr);
+            }
+#endif
+            return result;
         }
     }
 
@@ -5800,12 +5889,27 @@ GenTree* Lowering::LowerStoreLocCommon(GenTreeLclVarCommon* lclStore)
         ContainCheckBitCast(bitcast);
     }
 
-    GenTree* next = LowerStoreLoc(lclStore);
+    GenTree* next = nullptr;
+#ifdef TARGET_MIPS
+    checkSelfLoop("before-LowerStoreLoc", nullptr);
+#endif
+    next = LowerStoreLoc(lclStore);
+#ifdef TARGET_MIPS
+    checkSelfLoop("after-LowerStoreLoc", next);
+#endif
 
     JITDUMP("lowering store lcl var/field (after):\n");
     DISPTREERANGE(BlockRange(), lclStore);
     JITDUMP("\n");
 
+#ifdef TARGET_MIPS
+    if (s_mipsTraceLowering == 1)
+    {
+        std::fprintf(stderr, "MIPS-LOWER-STORE-RETURN stage=final result=%p node=%p nodeNext=%p\n",
+                     static_cast<void*>(next), static_cast<void*>(lclStore), static_cast<void*>(lclStore->gtNext));
+        std::fflush(stderr);
+    }
+#endif
     return next;
 }
 
@@ -8474,6 +8578,8 @@ bool Lowering::TryLowerConstIntDivOrMod(GenTree* node, GenTree** nextNode)
 #elif defined(TARGET_ARM)
         // Currently there's no GT_MULHI for ARM32
         return false;
+#elif defined(TARGET_MIPS)
+        return false;
 #elif defined(TARGET_WASM)
         // TODO-WASM: it is not clear this whole transformation is profitable on WASM, since it increases
         // code size while the WASM VM should be perfectly capable of expanding the DIV/MOD by itself.
@@ -9423,9 +9529,102 @@ void Lowering::LowerBlock(BasicBlock* block)
     // order to help catch unlowered nodes.
 
     GenTree* node = BlockRange().FirstNode();
+#ifdef TARGET_MIPS
+    static int s_mipsTraceLowering = -1;
+    if (s_mipsTraceLowering == -1)
+    {
+        s_mipsTraceLowering = (std::getenv("DOTNET_MIPS_TRACE_LOWERING") != nullptr) ? 1 : 0;
+    }
+
+    if (s_mipsTraceLowering == 1)
+    {
+        static bool s_printedOpValues = false;
+        if (!s_printedOpValues)
+        {
+            s_printedOpValues = true;
+            std::fprintf(stderr, "MIPS-LOWERING-OPS GT_STORE_LCL_VAR=%u GT_STORE_LCL_FLD=%u GT_STORE_BLK=%u\n",
+                         static_cast<unsigned>(GT_STORE_LCL_VAR), static_cast<unsigned>(GT_STORE_LCL_FLD),
+                         static_cast<unsigned>(GT_STORE_BLK));
+            std::fflush(stderr);
+        }
+    }
+
+    uint64_t loweringIter   = 0;
+    uint64_t sameNodeStreak = 0;
+#endif
+
     while (node != nullptr)
     {
-        node = LowerNode(node);
+#ifdef TARGET_MIPS
+        GenTree* curNode = node;
+        if ((s_mipsTraceLowering == 1) && (curNode->gtNext == curNode))
+        {
+            const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+            if (methodName == nullptr)
+            {
+                methodName = "<unknown>";
+            }
+            std::fprintf(stderr,
+                         "MIPS-LOWERING-SELFLOOP-PRE block=%u cur=%p prev=%p next=%p first=%p last=%p op=%u method=%s\n",
+                         static_cast<unsigned>(block->bbNum), static_cast<void*>(curNode),
+                         static_cast<void*>(curNode->gtPrev), static_cast<void*>(curNode->gtNext),
+                         static_cast<void*>(BlockRange().FirstNode()), static_cast<void*>(BlockRange().LastNode()),
+                         static_cast<unsigned>(curNode->OperGet()), methodName);
+            std::fflush(stderr);
+            std::abort();
+        }
+#endif
+        GenTree* nextNode = LowerNode(node);
+#ifdef TARGET_MIPS
+        if (s_mipsTraceLowering == 1)
+        {
+            loweringIter++;
+            if (nextNode == curNode)
+            {
+                sameNodeStreak++;
+            }
+            else
+            {
+                sameNodeStreak = 0;
+            }
+
+            if ((loweringIter % 200000) == 0)
+            {
+                const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+                if (methodName == nullptr)
+                {
+                    methodName = "<unknown>";
+                }
+                std::fprintf(stderr,
+                             "MIPS-LOWERING-PROGRESS block=%u iter=%llu cur=%p prev=%p next=%p first=%p last=%p op=%u method=%s\n",
+                             static_cast<unsigned>(block->bbNum), static_cast<unsigned long long>(loweringIter),
+                             static_cast<void*>(curNode), static_cast<void*>(curNode->gtPrev),
+                             static_cast<void*>(nextNode), static_cast<void*>(BlockRange().FirstNode()),
+                             static_cast<void*>(BlockRange().LastNode()), static_cast<unsigned>(curNode->OperGet()),
+                             methodName);
+                std::fflush(stderr);
+            }
+
+            if ((sameNodeStreak > 50000) || (loweringIter > 5000000))
+            {
+                const char* methodName = comp->eeGetMethodFullName(comp->info.compMethodHnd);
+                if (methodName == nullptr)
+                {
+                    methodName = "<unknown>";
+                }
+                std::fprintf(stderr,
+                             "MIPS-LOWERING-WATCHDOG block=%u iter=%llu streak=%llu cur=%p prev=%p next=%p first=%p last=%p op=%u method=%s\n",
+                             static_cast<unsigned>(block->bbNum), static_cast<unsigned long long>(loweringIter),
+                             static_cast<unsigned long long>(sameNodeStreak), static_cast<void*>(curNode),
+                             static_cast<void*>(curNode->gtPrev), static_cast<void*>(nextNode),
+                             static_cast<void*>(BlockRange().FirstNode()), static_cast<void*>(BlockRange().LastNode()),
+                             static_cast<unsigned>(curNode->OperGet()), methodName);
+                std::fflush(stderr);
+                std::abort();
+            }
+        }
+#endif
+        node = nextNode;
     }
     AfterLowerBlock();
 
@@ -11539,7 +11738,7 @@ void Lowering::TransformUnusedIndirection(GenTreeIndir* ind, Compiler* comp, Bas
 
 #if defined(TARGET_ARM64) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) || defined(TARGET_WASM)
     bool useNullCheck = true;
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     bool useNullCheck = false;
 #else  // TARGET_XARCH
     bool useNullCheck = !ind->Addr()->isContained();

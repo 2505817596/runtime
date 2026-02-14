@@ -21,7 +21,7 @@
  *
  ******************************************************************************/
 
-#if !defined(TARGET_ARM)
+#if !defined(TARGET_ARM) && !defined(TARGET_MIPS)
 #error Unexpected target type
 #endif
 

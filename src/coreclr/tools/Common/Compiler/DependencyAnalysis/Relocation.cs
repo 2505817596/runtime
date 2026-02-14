@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Buffers.Binary;
 using System.Diagnostics;
 
 namespace ILCompiler.DependencyAnalysis
@@ -562,7 +563,7 @@ namespace ILCompiler.DependencyAnalysis
             Target = target;
         }
 
-        public static unsafe void WriteValue(RelocType relocType, void* location, long value)
+        public static unsafe void WriteValue(RelocType relocType, void* location, long value, bool bigEndian = false)
         {
             switch (relocType)
             {
@@ -577,12 +578,26 @@ namespace ILCompiler.DependencyAnalysis
                 case RelocType.IMAGE_REL_SYMBOL_SIZE:
                 case RelocType.IMAGE_REL_FILE_ABSOLUTE:
                 case RelocType.IMAGE_REL_AARCH64_TLSDESC_CALL:
-                    *(int*)location = (int)value;
+                    if (bigEndian)
+                    {
+                        BinaryPrimitives.WriteInt32BigEndian(new Span<byte>(location, sizeof(int)), (int)value);
+                    }
+                    else
+                    {
+                        *(int*)location = (int)value;
+                    }
                     break;
                 case RelocType.IMAGE_REL_AARCH64_TLSDESC_LD64_LO12:
                     break;
                 case RelocType.IMAGE_REL_BASED_DIR64:
-                    *(long*)location = value;
+                    if (bigEndian)
+                    {
+                        BinaryPrimitives.WriteInt64BigEndian(new Span<byte>(location, sizeof(long)), value);
+                    }
+                    else
+                    {
+                        *(long*)location = value;
+                    }
                     break;
                 case RelocType.IMAGE_REL_BASED_THUMB_MOV32:
                 case RelocType.IMAGE_REL_BASED_THUMB_MOV32_PCREL:
@@ -654,7 +669,7 @@ namespace ILCompiler.DependencyAnalysis
             };
         }
 
-        public static unsafe long ReadValue(RelocType relocType, void* location)
+        public static unsafe long ReadValue(RelocType relocType, void* location, bool bigEndian = false)
         {
             switch (relocType)
             {
@@ -668,8 +683,16 @@ namespace ILCompiler.DependencyAnalysis
                 case RelocType.IMAGE_REL_TPOFF:
                 case RelocType.IMAGE_REL_FILE_ABSOLUTE:
                 case RelocType.IMAGE_REL_SYMBOL_SIZE:
+                    if (bigEndian)
+                    {
+                        return BinaryPrimitives.ReadInt32BigEndian(new ReadOnlySpan<byte>(location, sizeof(int)));
+                    }
                     return *(int*)location;
                 case RelocType.IMAGE_REL_BASED_DIR64:
+                    if (bigEndian)
+                    {
+                        return BinaryPrimitives.ReadInt64BigEndian(new ReadOnlySpan<byte>(location, sizeof(long)));
+                    }
                     return *(long*)location;
                 case RelocType.IMAGE_REL_BASED_THUMB_MOV32:
                 case RelocType.IMAGE_REL_BASED_THUMB_MOV32_PCREL:

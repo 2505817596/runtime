@@ -8434,6 +8434,9 @@ public:
 #elif defined(TARGET_ARM64)
             reg     = REG_R11;
             regMask = RBM_R11;
+#elif defined(TARGET_MIPS)
+            reg     = REG_T9;
+            regMask = RBM_T9;
 #elif defined(TARGET_LOONGARCH64)
             reg     = REG_T8;
             regMask = RBM_T8;
@@ -12395,6 +12398,31 @@ const instruction INS_ABS  = INS_vabs;
 const instruction INS_SQRT = INS_vsqrt;
 
 #endif // TARGET_ARM
+
+#ifdef TARGET_MIPS
+
+const instruction INS_SHIFT_LEFT_LOGICAL  = INS_lsl;
+const instruction INS_SHIFT_RIGHT_LOGICAL = INS_lsr;
+const instruction INS_SHIFT_RIGHT_ARITHM  = INS_asr;
+
+const instruction INS_AND             = INS_and;
+const instruction INS_OR              = INS_orr;
+const instruction INS_XOR             = INS_eor;
+const instruction INS_NEG             = INS_rsb;
+const instruction INS_TEST            = INS_tst;
+const instruction INS_MUL             = INS_mul;
+const instruction INS_MULADD          = INS_mla;
+const instruction INS_SIGNED_DIVIDE   = INS_sdiv;
+const instruction INS_UNSIGNED_DIVIDE = INS_udiv;
+const instruction INS_BREAKPOINT      = INS_bkpt;
+const instruction INS_ADDC            = INS_adc;
+const instruction INS_SUBC            = INS_sbc;
+const instruction INS_NOT             = INS_mvn;
+
+const instruction INS_ABS  = INS_vabs;
+const instruction INS_SQRT = INS_vsqrt;
+
+#endif // TARGET_MIPS
 
 #ifdef TARGET_ARM64
 

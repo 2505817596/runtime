@@ -25,6 +25,11 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #include "jitstd/algorithm.h"
 #include "minipal/time.h"
 #include "minipal/utf8.h"
+#ifdef TARGET_MIPS
+#include <atomic>
+#include <cstdlib>
+#include <cstdio>
+#endif
 
 extern ICorJitHost* g_jitHost;
 
@@ -983,6 +988,30 @@ var_types Compiler::getReturnTypeForStruct(CORINFO_CLASS_HANDLE     clsHnd,
                 //  (reference to a return buffer)
                 howToReturnStruct = SPK_ByReference;
                 useType           = TYP_UNKNOWN;
+
+#elif defined(TARGET_MIPS)
+
+                // Keep MIPS bring-up conservative for larger structs.
+                // But pointer-sized structs must return in a register to match
+                // NativeAOT runtime imports such as TypeManagerHandle.
+                if (structSize <= TARGET_POINTER_SIZE)
+                {
+                    useType = TYP_I_IMPL;
+                    if (structSize == genTypeSize(useType))
+                    {
+                        howToReturnStruct = SPK_PrimitiveType;
+                    }
+                    else
+                    {
+                        assert(structSize < genTypeSize(useType));
+                        howToReturnStruct = SPK_EnclosingType;
+                    }
+                }
+                else
+                {
+                    howToReturnStruct = SPK_ByReference;
+                    useType           = TYP_UNKNOWN;
+                }
 
 #elif defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64)
 
@@ -4267,6 +4296,28 @@ void Compiler::compCompile(void** methodCodePtr, uint32_t* methodCodeSize, JitFl
 {
     compFunctionTraceStart();
 
+#ifdef TARGET_MIPS
+    static int s_mipsTraceMethods = -1;
+    if (s_mipsTraceMethods == -1)
+    {
+        s_mipsTraceMethods = (std::getenv("DOTNET_MIPS_TRACE_METHODS") != nullptr) ? 1 : 0;
+    }
+
+    if ((s_mipsTraceMethods == 1) && !compIsForInlining())
+    {
+        static std::atomic<uint64_t> s_mipsMethodIndex{0};
+        const uint64_t               methodIndex = ++s_mipsMethodIndex;
+        const char*                  methodName  = eeGetMethodFullName(info.compMethodHnd);
+        if (methodName == nullptr)
+        {
+            methodName = "<unknown>";
+        }
+        std::fprintf(stderr, "MIPS-JIT-METHOD-BEGIN #%llu %s\n", static_cast<unsigned long long>(methodIndex),
+                     methodName);
+        std::fflush(stderr);
+    }
+#endif
+
     // Enable flow graph checks
     activePhaseChecks |= PhaseChecks::CHECK_FG;
 
@@ -6153,6 +6204,13 @@ int Compiler::compCompileAfterInit(CORINFO_MODULE_HANDLE classPtr,
     // Have we been told to be more selective in our Jitting?
     if (skipMethod())
     {
+#ifdef TARGET_MIPS
+        if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+        {
+            std::fprintf(stderr, "MIPS-CORJIT-SKIP reason=debug-skipMethod method=%s inliner=%d\n",
+                         eeGetMethodFullName(info.compMethodHnd), compIsForInlining() ? 1 : 0);
+        }
+#endif
         if (compIsForInlining())
         {
             compInlineResult->NoteFatal(InlineObservation::CALLEE_MARKED_AS_SKIPPED);
@@ -6647,6 +6705,15 @@ int Compiler::compCompileHelper(CORINFO_MODULE_HANDLE classPtr,
     {
         // We're an altjit, but the DOTNET_AltJit configuration did not say to compile this method,
         // so skip it.
+#ifdef TARGET_MIPS
+        if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+        {
+            std::fprintf(stderr,
+                         "MIPS-CORJIT-SKIP reason=altjit-filter method=%s inliner=%d opts.altJit=%d flagAltJit=%d\n",
+                         eeGetMethodFullName(info.compMethodHnd), compIsForInlining() ? 1 : 0, opts.altJit ? 1 : 0,
+                         opts.jitFlags->IsSet(JitFlags::JIT_FLAG_ALT_JIT) ? 1 : 0);
+        }
+#endif
         return CORJIT_SKIPPED;
     }
 
@@ -7049,6 +7116,20 @@ _Next:
 
         if (!info.compMatchedVM)
         {
+#ifdef TARGET_MIPS
+            if (std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr)
+            {
+                CORINFO_EE_INFO* eeInfo = eeGetEEInfo();
+                std::fprintf(stderr,
+                             "MIPS-CORJIT-SKIP reason=compMatchedVM-false method=%s expectedArch=%d targetArch=%d "
+                             "eeOs=%d targetOS(unix=%d,apple=%d,windows=%d)\n",
+                             eeGetMethodFullName(info.compMethodHnd),
+                             static_cast<int>(info.compCompHnd->getExpectedTargetArchitecture()),
+                             static_cast<int>(CORINFO_ARCH_TARGET), static_cast<int>(eeInfo->osType),
+                             TargetOS::IsUnix ? 1 : 0, TargetOS::IsApplePlatform ? 1 : 0,
+                             TargetOS::IsWindows ? 1 : 0);
+            }
+#endif
             return CORJIT_SKIPPED;
         }
 

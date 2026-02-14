@@ -2023,7 +2023,7 @@ private:
     // 'tree' is contained.
     int BuildShiftRotate(GenTree* tree);
 #endif // TARGET_XARCH
-#ifdef TARGET_ARM
+#if defined(TARGET_ARM) || defined(TARGET_MIPS)
     int BuildShiftLongCarry(GenTree* tree);
 #endif
     int  BuildPutArgReg(GenTreeUnOp* node);

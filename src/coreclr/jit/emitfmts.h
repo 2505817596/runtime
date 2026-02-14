@@ -6,6 +6,8 @@
 #include "emitfmtsxarch.h"
 #elif defined(TARGET_ARM)
 #include "emitfmtsarm.h"
+#elif defined(TARGET_MIPS)
+#include "emitfmtsarm.h"
 #elif defined(TARGET_ARM64)
 #include "emitfmtsarm64.h"
 #elif defined(TARGET_LOONGARCH64)

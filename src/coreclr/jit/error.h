@@ -131,8 +131,26 @@ extern void RecordNowayAssertGlobal(const char* filename, unsigned line, const c
 // IMPL_LIMITATION is called when we encounter valid IL that is not
 // supported by our current implementation because of various
 // limitations (that could be removed in the future)
+#if defined(TARGET_MIPS)
+#define IMPL_LIMITATION(msg) (fprintf(stderr, "IMPL_LIMITATION: %s (%s:%d)\n", msg, __FILE__, __LINE__), implLimitation())
+#else
 #define IMPL_LIMITATION(msg) implLimitation()
+#endif
 
+#if defined(TARGET_MIPS)
+#define noway_assert(cond)                                                                                             \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        RECORD_NOWAY_ASSERT(#cond)                                                                                     \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            noWayAssertBodyConditional(#cond, __FILE__, __LINE__);                                                     \
+        }                                                                                                              \
+    } while (0)
+#define unreached() noWayAssertBody("unreached", __FILE__, __LINE__)
+#define NOWAY_MSG(msg) noWayAssertBodyConditional(msg, __FILE__, __LINE__)
+#define NOWAY_MSG_FILE_AND_LINE(msg, file, line) noWayAssertBodyConditional(msg, file, line)
+#else
 #define noway_assert(cond)                                                                                             \
     do                                                                                                                 \
     {                                                                                                                  \
@@ -143,9 +161,9 @@ extern void RecordNowayAssertGlobal(const char* filename, unsigned line, const c
         }                                                                                                              \
     } while (0)
 #define unreached() noWayAssertBody()
-
 #define NOWAY_MSG(msg) noWayAssertBodyConditional()
 #define NOWAY_MSG_FILE_AND_LINE(msg, file, line) noWayAssertBodyConditional()
+#endif
 
 #endif // !DEBUG
 
@@ -195,6 +213,15 @@ extern void notYetImplemented(const char* msg, const char* file, unsigned line);
 #define NYI_X86(msg)    do { } while (0)
 #define NYI_ARM(msg)    do { } while (0)
 #define NYI_ARM64(msg)  NYIRAW("NYI_ARM64: " msg)
+#define NYI_LOONGARCH64(msg) do { } while (0)
+#define NYI_RISCV64(msg) do { } while (0)
+#define NYI_WASM(msg) do { } while (0)
+
+#elif defined(TARGET_MIPS)
+#define NYI_AMD64(msg)  do { } while (0)
+#define NYI_X86(msg)    do { } while (0)
+#define NYI_ARM(msg)    do { } while (0)
+#define NYI_ARM64(msg)  do { } while (0)
 #define NYI_LOONGARCH64(msg) do { } while (0)
 #define NYI_RISCV64(msg) do { } while (0)
 #define NYI_WASM(msg) do { } while (0)

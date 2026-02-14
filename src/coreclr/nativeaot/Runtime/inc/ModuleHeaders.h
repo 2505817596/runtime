@@ -47,12 +47,13 @@ enum class ReadyToRunSectionType
     TypeManagerIndirection      = 204,
     EagerCctor                  = 205,
     FrozenObjectRegion          = 206,
-    // 207 is unused - it was used by GCStaticDesc
+    DehydratedData              = 207,
     ThreadStaticOffsetRegion    = 208,
     // 209 is unused - it was used by ThreadStaticGCDescRegion
     // 210 is unused - it was used by ThreadStaticIndex
     // 211 is unused - it was used by LoopHijackFlag
     ImportAddressTables         = 212,
+    ModuleInitializerList       = 213,
 
     // Sections 300 - 399 are reserved for RhFindBlob backwards compatibility
     ReadonlyBlobRegionStart     = 300,

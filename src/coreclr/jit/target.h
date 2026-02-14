@@ -54,6 +54,8 @@ inline bool compUnixX86Abi()
 #define TARGET_READABLE_NAME "AMD64"
 #elif defined(TARGET_ARM)
 #define TARGET_READABLE_NAME "ARM"
+#elif defined(TARGET_MIPS)
+#define TARGET_READABLE_NAME "MIPS"
 #elif defined(TARGET_ARM64)
 #define TARGET_READABLE_NAME "ARM64"
 #elif defined(TARGET_LOONGARCH64)
@@ -78,6 +80,10 @@ inline bool compUnixX86Abi()
 #define CSE_CONST_SHARED_LOW_BITS 16
 
 #elif defined(TARGET_ARM)
+#define REGMASK_BITS              64
+#define CSE_CONST_SHARED_LOW_BITS 12
+
+#elif defined(TARGET_MIPS)
 #define REGMASK_BITS              64
 #define CSE_CONST_SHARED_LOW_BITS 12
 
@@ -112,7 +118,8 @@ inline bool compUnixX86Abi()
 //                       be assigned during register allocation.
 //    REG_NA           - Used to indicate that a register is either not yet assigned or not required.
 //
-#if defined(TARGET_ARM) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) || defined(TARGET_WASM)
+#if defined(TARGET_ARM) || defined(TARGET_MIPS) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) ||     \
+    defined(TARGET_WASM)
 enum _regNumber_enum : unsigned
 {
 #if defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) || defined(TARGET_WASM)
@@ -423,7 +430,8 @@ public:
     }
 };
 
-#if defined(TARGET_ARM) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) || defined(TARGET_WASM)
+#if defined(TARGET_ARM) || defined(TARGET_MIPS) || defined(TARGET_LOONGARCH64) || defined(TARGET_RISCV64) ||     \
+    defined(TARGET_WASM)
 
 #define REGDEF(name, rnum, mask, sname)                                                                                \
     static constexpr regMaskTP RBM_##name =                                                                            \
@@ -603,6 +611,8 @@ static uint32_t BitScanForward(const regMaskTP& mask)
 #include "targetamd64.h"
 #elif defined(TARGET_ARM)
 #include "targetarm.h"
+#elif defined(TARGET_MIPS)
+#include "targetmips.h"
 #elif defined(TARGET_ARM64)
 #include "targetarm64.h"
 #elif defined(TARGET_LOONGARCH64)
@@ -933,7 +943,8 @@ extern const regMaskSmall regMasks[REG_COUNT];
  */
 inline SingleTypeRegSet genSingleTypeFloatMask(regNumber reg ARM_ARG(var_types type /* = TYP_DOUBLE */))
 {
-#if defined(TARGET_AMD64) || defined(TARGET_ARM64) || defined(TARGET_X86) || defined(TARGET_LOONGARCH64) ||            \
+#if defined(TARGET_AMD64) || defined(TARGET_ARM64) || defined(TARGET_X86) || defined(TARGET_MIPS) ||                  \
+    defined(TARGET_LOONGARCH64) ||                                                                                      \
     defined(TARGET_RISCV64)
     assert(genIsValidFloatReg(reg));
     assert((unsigned)reg < ArrLen(regMasks));

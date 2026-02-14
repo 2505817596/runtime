@@ -16,6 +16,10 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #endif
 #include "compiler.h"
 #include "minipal/log.h"
+#ifdef TARGET_MIPS
+#include <cstdio>
+#include <cstdlib>
+#endif
 
 #if MEASURE_FATAL
 unsigned fatal_badCode;
@@ -29,6 +33,65 @@ unsigned fatal_noWayAssertBodyArgs;
 unsigned fatal_NYI;
 #endif // MEASURE_FATAL
 
+#ifdef TARGET_MIPS
+static bool MipsTraceCorJitEnabled()
+{
+    return std::getenv("DOTNET_MIPS_TRACE_CORJIT") != nullptr;
+}
+
+static const char* MipsCorJitResultName(int errCode)
+{
+    switch (errCode)
+    {
+        case CORJIT_OK:
+            return "CORJIT_OK";
+        case CORJIT_BADCODE:
+            return "CORJIT_BADCODE";
+        case CORJIT_OUTOFMEM:
+            return "CORJIT_OUTOFMEM";
+        case CORJIT_INTERNALERROR:
+            return "CORJIT_INTERNALERROR";
+        case CORJIT_SKIPPED:
+            return "CORJIT_SKIPPED";
+        case CORJIT_RECOVERABLEERROR:
+            return "CORJIT_RECOVERABLEERROR";
+        case CORJIT_IMPLLIMITATION:
+            return "CORJIT_IMPLLIMITATION";
+        default:
+            return "CORJIT_UNKNOWN";
+    }
+}
+
+static void MipsTraceCorJitEvent(const char* tag, int errCode, const char* cond, const char* file, unsigned line)
+{
+    if (!MipsTraceCorJitEnabled())
+    {
+        return;
+    }
+
+    Compiler* compiler = JitTls::GetCompiler();
+    const char* method = "<null>";
+    const char* phase  = "<none>";
+
+    if ((compiler != nullptr) && (compiler->info.compMethodHnd != nullptr))
+    {
+        method = compiler->eeGetMethodFullName(compiler->info.compMethodHnd);
+        phase  = PhaseNames[compiler->mostRecentlyActivePhase];
+    }
+
+    if ((cond != nullptr) && (file != nullptr))
+    {
+        std::fprintf(stderr, "MIPS-%s result=%s(%d) method=%s phase=%s cond=%s at=%s:%u\n", tag,
+                     MipsCorJitResultName(errCode), errCode, method, phase, cond, file, line);
+    }
+    else
+    {
+        std::fprintf(stderr, "MIPS-%s result=%s(%d) method=%s phase=%s\n", tag, MipsCorJitResultName(errCode),
+                     errCode, method, phase);
+    }
+}
+#endif
+
 /*****************************************************************************/
 void DECLSPEC_NORETURN fatal(int errCode)
 {
@@ -41,6 +104,13 @@ void DECLSPEC_NORETURN fatal(int errCode)
         }
     }
 #endif // DEBUG
+
+#ifdef TARGET_MIPS
+    if (errCode != CORJIT_OK)
+    {
+        MipsTraceCorJitEvent("FATAL", errCode, nullptr, nullptr, 0);
+    }
+#endif
 
     ULONG_PTR exceptArg = errCode;
     RaiseException(FATAL_JIT_EXCEPTION, EXCEPTION_NONCONTINUABLE, 1, &exceptArg);
@@ -106,6 +176,10 @@ void DECLSPEC_NORETURN noWayAssertBody()
     }
 #endif // !DEBUG
 
+#ifdef TARGET_MIPS
+    MipsTraceCorJitEvent("NOWAY", CORJIT_RECOVERABLEERROR, nullptr, nullptr, 0);
+#endif
+
     fatal(CORJIT_RECOVERABLEERROR);
 }
 
@@ -122,6 +196,26 @@ void noWayAssertBodyConditional()
         noWayAssertBody();
     }
 }
+
+#ifndef DEBUG
+void noWayAssertBodyConditional(const char* cond, const char* file, unsigned line)
+{
+#ifdef TARGET_MIPS
+    MipsTraceCorJitEvent("NOWAY_ASSERT_CONDITIONAL", CORJIT_RECOVERABLEERROR, cond, file, line);
+#endif
+
+    noWayAssertBodyConditional();
+}
+
+void DECLSPEC_NORETURN noWayAssertBody(const char* cond, const char* file, unsigned line)
+{
+#ifdef TARGET_MIPS
+    MipsTraceCorJitEvent("NOWAY_ASSERT", CORJIT_RECOVERABLEERROR, cond, file, line);
+#endif
+
+    noWayAssertBody();
+}
+#endif
 
 /*****************************************************************************/
 void notYetImplemented(const char* msg, const char* filename, unsigned line)
@@ -182,6 +276,10 @@ void notYetImplemented(const char* msg, const char* filename, unsigned line)
 #if MEASURE_FATAL
         fatal_NYI += 1;
 #endif // MEASURE_FATAL
+
+#ifdef TARGET_MIPS
+        MipsTraceCorJitEvent("NYI", CORJIT_SKIPPED, msg, filename, line);
+#endif
 
         fatal(CORJIT_SKIPPED);
     }
@@ -529,6 +627,10 @@ void DECLSPEC_NORETURN noWayAssertBody(const char* cond, const char* file, unsig
 #if MEASURE_FATAL
     fatal_noWayAssertBodyArgs += 1;
 #endif // MEASURE_FATAL
+
+#ifdef TARGET_MIPS
+    MipsTraceCorJitEvent("NOWAY_ASSERT", CORJIT_RECOVERABLEERROR, cond, file, line);
+#endif
 
     noWayAssertAbortHelper(cond, file, line);
     noWayAssertBody();

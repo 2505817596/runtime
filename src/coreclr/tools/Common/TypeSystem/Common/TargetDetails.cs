@@ -82,6 +82,7 @@ namespace Internal.TypeSystem
                     case TargetArchitecture.RiscV64:
                         return 8;
                     case TargetArchitecture.ARM:
+                    case TargetArchitecture.MIPS:
                     case TargetArchitecture.X86:
                     case TargetArchitecture.Wasm32:
                         return 4;
@@ -95,7 +96,9 @@ namespace Internal.TypeSystem
         {
             get
             {
-                return Architecture != TargetArchitecture.Wasm32;
+                // MIPS big-endian uses absolute pointers to avoid relptr endian issues.
+                return Architecture != TargetArchitecture.Wasm32 &&
+                    Architecture != TargetArchitecture.MIPS;
             }
         }
 
@@ -106,7 +109,7 @@ namespace Internal.TypeSystem
         {
             get
             {
-                if (Architecture == TargetArchitecture.ARM)
+                if (Architecture == TargetArchitecture.ARM || Architecture == TargetArchitecture.MIPS)
                 {
                     // Corresponds to alignment required for __m128 (there's no __m256/__m512)
                     return 8;
@@ -178,6 +181,7 @@ namespace Internal.TypeSystem
                 switch (Architecture)
                 {
                     case TargetArchitecture.ARM:
+                    case TargetArchitecture.MIPS:
                     case TargetArchitecture.RiscV64:
                         return 2;
                     case TargetArchitecture.ARM64:
@@ -275,6 +279,7 @@ namespace Internal.TypeSystem
             switch (Architecture)
             {
                 case TargetArchitecture.ARM:
+                case TargetArchitecture.MIPS:
                 case TargetArchitecture.Wasm32:
                     // ARM & Wasm32 support two alignments for objects on the GC heap (4 byte and 8 byte)
                     if (fieldAlignment.IsIndeterminate)
@@ -346,6 +351,7 @@ namespace Internal.TypeSystem
                 // https://devblogs.microsoft.com/cppblog/introducing-vector-calling-convention/
                 // and Procedure Call Standard for the Arm 64-bit Architecture.
                 Debug.Assert(Architecture == TargetArchitecture.ARM ||
+                    Architecture == TargetArchitecture.MIPS ||
                     Architecture == TargetArchitecture.ARM64 ||
                     Architecture == TargetArchitecture.LoongArch64 ||
                     Architecture == TargetArchitecture.RiscV64 ||
@@ -369,7 +375,7 @@ namespace Internal.TypeSystem
         {
             get
             {
-                return Architecture is TargetArchitecture.ARM or TargetArchitecture.Wasm32;
+                return Architecture is TargetArchitecture.ARM or TargetArchitecture.MIPS or TargetArchitecture.Wasm32;
             }
         }
     }

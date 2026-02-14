@@ -32,6 +32,9 @@ function(create_standalone_jit)
   elseif((TARGETDETAILS_ARCH STREQUAL "arm") OR (TARGETDETAILS_ARCH STREQUAL "armel"))
     set(JIT_ARCH_SOURCES ${JIT_ARM_SOURCES})
     set(JIT_ARCH_HEADERS ${JIT_ARM_HEADERS})
+  elseif(TARGETDETAILS_ARCH STREQUAL "mips")
+    set(JIT_ARCH_SOURCES ${JIT_MIPS_SOURCES})
+    set(JIT_ARCH_HEADERS ${JIT_MIPS_HEADERS})
   elseif((TARGETDETAILS_ARCH STREQUAL "armv6") OR (TARGETDETAILS_ARCH STREQUAL "armv6l"))
     set(JIT_ARCH_SOURCES ${JIT_ARMV6_SOURCES})
     set(JIT_ARCH_HEADERS ${JIT_ARMV6_HEADERS})
@@ -222,6 +225,24 @@ set( JIT_ARM_SOURCES
   lsraarm.cpp
   targetarm.cpp
   unwindarmarch.cpp
+)
+
+set( JIT_MIPS_SOURCES
+  lsra.cpp
+  lsrabuild.cpp
+  regMaskTPOps.cpp
+  gcdecode.cpp
+  gcencode.cpp
+  codegenarmarch.cpp
+  codegenarm.cpp
+  decomposelongs.cpp
+  emitarm.cpp
+  lowerarmarch.cpp
+  lsraarmarch.cpp
+  lsraarm.cpp
+  unwindwasm.cpp
+  targetmips.cpp
+  mipsjitfallback.cpp
 )
 
 set( JIT_I386_SOURCES
@@ -515,6 +536,9 @@ if(CLR_CMAKE_TARGET_ARCH_AMD64)
 elseif(CLR_CMAKE_TARGET_ARCH_ARM)
   set(JIT_ARCH_SOURCES ${JIT_ARM_SOURCES})
   set(JIT_ARCH_HEADERS ${JIT_ARM_HEADERS})
+elseif(CLR_CMAKE_TARGET_ARCH_MIPS)
+  set(JIT_ARCH_SOURCES ${JIT_MIPS_SOURCES})
+  set(JIT_ARCH_HEADERS ${JIT_MIPS_HEADERS})
 elseif(CLR_CMAKE_TARGET_ARCH_ARMV6)
   set(JIT_ARCH_SOURCES ${JIT_ARMV6_SOURCES})
   set(JIT_ARCH_HEADERS ${JIT_ARMV6_HEADERS})
@@ -542,6 +566,8 @@ elseif(CLR_CMAKE_TARGET_ARCH_WASM)
 else()
   clr_unknown_arch()
 endif()
+
+convert_to_absolute_path(JIT_ARCH_SOURCES ${JIT_ARCH_SOURCES})
 
 set(JIT_DLL_MAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/dllmain.cpp)
 
@@ -669,6 +695,16 @@ endfunction()
 
 set(JIT_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
+function(add_mips_placeholder_jit jitName)
+    add_library_clr(${jitName}
+        SHARED
+        jitmipsstub.cpp
+    )
+    target_compile_definitions(${jitName} PRIVATE JIT_STANDALONE_BUILD FEATURE_NO_HOST SELF_NO_HOST)
+    target_link_libraries(${jitName} PRIVATE minipal)
+    install_clr(TARGETS ${jitName} DESTINATIONS . COMPONENT alljits)
+endfunction()
+
 # Creates a static library "clrjit_static" to link into the VM.
 add_subdirectory(static)
 
@@ -680,7 +716,11 @@ else()
   set(TARGET_OS_NAME win)
 endif()
 
-create_standalone_jit(TARGET clrjit OS ${TARGET_OS_NAME} ARCH ${ARCH_TARGET_NAME})
+if (CLR_CMAKE_TARGET_ARCH_MIPS AND NOT CLR_CMAKE_MIPS_ENABLE_JIT_EXPERIMENTAL)
+  add_mips_placeholder_jit(clrjit)
+else()
+  create_standalone_jit(TARGET clrjit OS ${TARGET_OS_NAME} ARCH ${ARCH_TARGET_NAME})
+endif()
 install_clr(TARGETS clrjit DESTINATIONS . sharedFramework COMPONENT jit)
 
 if (NOT CLR_CROSS_COMPONENTS_BUILD)
@@ -690,13 +730,16 @@ if (NOT CLR_CROSS_COMPONENTS_BUILD)
 endif()
 
 # Enable profile guided optimization
-add_pgo(clrjit)
+if (NOT CLR_CMAKE_TARGET_ARCH_MIPS)
+  add_pgo(clrjit)
+endif()
 
 if (CLR_CMAKE_TARGET_ARCH_ARM64 OR CLR_CMAKE_TARGET_ARCH_AMD64)
   create_standalone_jit(TARGET clrjit_universal_arm64_${ARCH_HOST_NAME} OS universal ARCH arm64)
   create_standalone_jit(TARGET clrjit_universal_wasm_${ARCH_HOST_NAME} OS universal ARCH wasm)
   create_standalone_jit(TARGET clrjit_unix_x64_${ARCH_HOST_NAME} OS unix_anyos ARCH x64)
   create_standalone_jit(TARGET clrjit_win_x64_${ARCH_HOST_NAME} OS win ARCH x64)
+  add_mips_placeholder_jit(clrjit_universal_mips_${ARCH_HOST_NAME})
   if (CLR_CMAKE_BUILD_COMMUNITY_ALTJITS EQUAL 1)
     create_standalone_jit(TARGET clrjit_unix_loongarch64_${ARCH_HOST_NAME} OS unix ARCH loongarch64)
     create_standalone_jit(TARGET clrjit_unix_riscv64_${ARCH_HOST_NAME} OS unix ARCH riscv64)
@@ -720,7 +763,7 @@ if (CLR_CMAKE_TARGET_ARCH_I386 AND CLR_CMAKE_TARGET_UNIX)
 endif (CLR_CMAKE_TARGET_ARCH_I386 AND CLR_CMAKE_TARGET_UNIX)
 
 if (CLR_CMAKE_TARGET_UNIX)
-    if (NOT ARCH_TARGET_NAME STREQUAL s390x AND NOT ARCH_TARGET_NAME STREQUAL armv6 AND NOT ARCH_TARGET_NAME STREQUAL ppc64le AND NOT ARCH_TARGET_NAME STREQUAL riscv64 AND NOT ARCH_TARGET_NAME STREQUAL wasm)
+    if (NOT ARCH_TARGET_NAME STREQUAL s390x AND NOT ARCH_TARGET_NAME STREQUAL armv6 AND NOT ARCH_TARGET_NAME STREQUAL ppc64le AND NOT ARCH_TARGET_NAME STREQUAL riscv64 AND NOT ARCH_TARGET_NAME STREQUAL wasm AND NOT ARCH_TARGET_NAME STREQUAL mips)
       if(CLR_CMAKE_TARGET_ARCH_ARM OR CLR_CMAKE_TARGET_ARCH_ARM64)
         install_clr(TARGETS clrjit_universal_${ARCH_TARGET_NAME}_${ARCH_HOST_NAME} DESTINATIONS . COMPONENT jit)
       else()

@@ -69,6 +69,12 @@ namespace ILCompiler.ObjectWriter
                     _codeRelocType = RelocType.IMAGE_REL_BASED_HIGHLOW;
                     break;
 
+                case TargetArchitecture.MIPS:
+                    _targetPointerSize = 4;
+                    _frameRegister = 30; // FP / S8
+                    _codeRelocType = RelocType.IMAGE_REL_BASED_HIGHLOW;
+                    break;
+
                 case TargetArchitecture.X64:
                     _targetPointerSize = 8;
                     _frameRegister = 6; // RBP

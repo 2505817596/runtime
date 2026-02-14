@@ -349,6 +349,17 @@ namespace System.Threading
         {
             Debug.Assert(timeoutMs >= -1);
 
+#if TARGET_MIPS
+            if (currentThreadId == UninitializedThreadId)
+            {
+                currentThreadId = ManagedThreadId.Current;
+            }
+
+            _state = State.LockedStateValue;
+            _owningThreadId = currentThreadId;
+            return currentThreadId;
+#endif
+
             if (currentThreadId == UninitializedThreadId)
             {
                 // The thread info hasn't been initialized yet for this thread, and the fast path hasn't been tried yet. After
@@ -794,6 +805,19 @@ namespace System.Threading
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool TryInitializeStatics()
         {
+#if TARGET_MIPS
+            if (Volatile.Read(ref s_staticsInitializationStage) == (int)StaticsInitializationStage.Complete)
+            {
+                return true;
+            }
+
+            // MIPS bring-up: avoid recursive class-construction and wait cycles.
+            s_isSingleProcessor = true;
+            s_maxSpinCount = 0;
+            s_minSpinCountForAdaptiveSpin = 0;
+            Volatile.Write(ref s_staticsInitializationStage, (int)StaticsInitializationStage.Complete);
+            return true;
+#else
             // Since Lock is used to synchronize class construction, and some of the statics initialization may involve class
             // construction, update the stage first to avoid infinite recursion
             var oldStage = (StaticsInitializationStage)s_staticsInitializationStage;
@@ -857,6 +881,7 @@ namespace System.Threading
                     ? (int)StaticsInitializationStage.Complete
                     : (int)StaticsInitializationStage.PartiallyComplete);
             return isFullyInitialized;
+#endif
         }
 
         // Returns false until the static variable is lazy-initialized

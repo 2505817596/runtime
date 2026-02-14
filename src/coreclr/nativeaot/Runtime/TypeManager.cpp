@@ -21,7 +21,65 @@
 /* static */
 TypeManager * TypeManager::Create(HANDLE osModule, void * pModuleHeader, void** pClasslibFunctions, uint32_t nClasslibFunctions)
 {
+    auto IsLikelyReadyToRunHeader = [](void* candidate) -> bool {
+        if (candidate == nullptr)
+            return false;
+
+        ReadyToRunHeader* header = (ReadyToRunHeader*)candidate;
+        uint32_t signature = header->Signature;
+        if (signature == ReadyToRunHeaderConstants::Signature)
+            return true;
+#if BIGENDIAN
+        if (__builtin_bswap32(signature) == ReadyToRunHeaderConstants::Signature)
+            return true;
+#endif
+        return false;
+    };
+
+    if (!IsLikelyReadyToRunHeader(pModuleHeader))
+    {
+        void* indirect = *(void**)pModuleHeader;
+        if (IsLikelyReadyToRunHeader(indirect))
+        {
+            pModuleHeader = indirect;
+        }
+        else
+        {
+            uintptr_t indirectValue = (uintptr_t)indirect;
+            if ((indirectValue >= 0x00400000u) && (indirectValue <= 0x00700000u))
+            {
+                using HeaderThunk = void* (*)();
+                void* thunkResult = ((HeaderThunk)indirect)();
+                if (IsLikelyReadyToRunHeader(thunkResult))
+                {
+                    pModuleHeader = thunkResult;
+                }
+            }
+        }
+    }
+
     ReadyToRunHeader * pReadyToRunHeader = (ReadyToRunHeader *)pModuleHeader;
+
+#if BIGENDIAN
+    if (pReadyToRunHeader->Signature != ReadyToRunHeaderConstants::Signature)
+    {
+        if (__builtin_bswap32(pReadyToRunHeader->Signature) == ReadyToRunHeaderConstants::Signature)
+        {
+            pReadyToRunHeader->Signature        = __builtin_bswap32(pReadyToRunHeader->Signature);
+            pReadyToRunHeader->MajorVersion     = __builtin_bswap16(pReadyToRunHeader->MajorVersion);
+            pReadyToRunHeader->MinorVersion     = __builtin_bswap16(pReadyToRunHeader->MinorVersion);
+            pReadyToRunHeader->Flags            = __builtin_bswap32(pReadyToRunHeader->Flags);
+            pReadyToRunHeader->NumberOfSections = __builtin_bswap16(pReadyToRunHeader->NumberOfSections);
+
+            ModuleInfoRow* pModuleInfoRows = (ModuleInfoRow *)(pReadyToRunHeader + 1);
+            for (int i = 0; i < pReadyToRunHeader->NumberOfSections; i++)
+            {
+                pModuleInfoRows[i].SectionId = (int32_t)__builtin_bswap32((uint32_t)pModuleInfoRows[i].SectionId);
+                pModuleInfoRows[i].Flags     = (int32_t)__builtin_bswap32((uint32_t)pModuleInfoRows[i].Flags);
+            }
+        }
+    }
+#endif
 
     // Sanity check the signature magic
     ASSERT(pReadyToRunHeader->Signature == ReadyToRunHeaderConstants::Signature);
@@ -86,14 +144,31 @@ bool TypeManager::ModuleInfoRow::HasEndPointer()
 
 int TypeManager::ModuleInfoRow::GetLength()
 {
+    int length = 0;
     if (HasEndPointer())
     {
-        return (int)((uint8_t*)End - (uint8_t*)Start);
+        length = (int)((uint8_t*)End - (uint8_t*)Start);
     }
     else
     {
-        return sizeof(void*);
+        length = sizeof(void*);
     }
+
+#if BIGENDIAN
+    // Some startup paths currently surface swapped section lengths on MIPS BE.
+    // If the computed length is implausibly large, prefer a byteswapped value
+    // when it looks sane.
+    if (length > 0x00FFFFFF)
+    {
+        int swapped = (int)__builtin_bswap32((uint32_t)length);
+        if ((swapped > 0) && (swapped <= 0x00FFFFFF))
+        {
+            length = swapped;
+        }
+    }
+#endif
+
+    return length;
 }
 
 HANDLE TypeManager::GetOsModuleHandle()

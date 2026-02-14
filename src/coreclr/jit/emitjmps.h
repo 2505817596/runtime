@@ -27,7 +27,7 @@ JMP_SMALL(jge   , jl    , jge    )
 JMP_SMALL(jle   , jg    , jle    )
 JMP_SMALL(jg    , jle   , jg     )
 
-#elif defined(TARGET_ARMARCH)
+#elif defined(TARGET_ARMARCH) || defined(TARGET_MIPS)
 
 //       jump   reverse instruction condcode
 JMP_SMALL(jmp   , jmp   , b      )  // AL always

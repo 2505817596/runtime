@@ -273,14 +273,33 @@ bool RuntimeInstance::RegisterTypeManager(TypeManager * pTypeManager)
     return true;
 }
 
+#if defined(TARGET_MIPS)
+FCIMPL4(void*, RhpCreateTypeManager, HANDLE osModule, void* pModuleHeader, PTR_PTR_VOID pClasslibFunctions, uint32_t nClasslibFunctions)
+{
+    TypeManager* typeManager = TypeManager::Create(osModule, pModuleHeader, pClasslibFunctions, nClasslibFunctions);
+    if (typeManager == nullptr)
+    {
+        return nullptr;
+    }
+    GetRuntimeInstance()->RegisterTypeManager(typeManager);
+
+    return typeManager;
+}
+FCIMPLEND
+#else
 FCIMPL4(TypeManagerHandle, RhpCreateTypeManager, HANDLE osModule, void* pModuleHeader, PTR_PTR_VOID pClasslibFunctions, uint32_t nClasslibFunctions)
 {
-    TypeManager * typeManager = TypeManager::Create(osModule, pModuleHeader, pClasslibFunctions, nClasslibFunctions);
+    TypeManager* typeManager = TypeManager::Create(osModule, pModuleHeader, pClasslibFunctions, nClasslibFunctions);
+    if (typeManager == nullptr)
+    {
+        return TypeManagerHandle::Null();
+    }
     GetRuntimeInstance()->RegisterTypeManager(typeManager);
 
     return TypeManagerHandle::Create(typeManager);
 }
 FCIMPLEND
+#endif
 
 FCIMPL1(void*, RhpRegisterOsModule, HANDLE hOsModule)
 {

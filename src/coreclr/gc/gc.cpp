@@ -45995,7 +45995,14 @@ void gc_heap::walk_survivors_for_uoh (void* profiling_context, record_surv_fn fn
         {
             while (o < heap_segment_allocated (seg) && !uoh_object_marked(o, FALSE))
             {
-                o = o + AlignQword (size (o));
+                size_t currentSize = size(o);
+                size_t step = AlignQword(currentSize);
+                if (step == 0)
+                {
+                    o = heap_segment_allocated(seg);
+                    break;
+                }
+                o = o + step;
             }
         }
     }
@@ -47165,7 +47172,14 @@ void gc_heap::sweep_uoh_objects (int gen_num)
             BOOL m = TRUE;
             while (m)
             {
-                o = o + AlignQword (size (o));
+                size_t currentSize = size(o);
+                size_t step = AlignQword(currentSize);
+                if (step == 0)
+                {
+                    o = heap_segment_allocated(seg);
+                    break;
+                }
+                o = o + step;
                 if (o >= heap_segment_allocated (seg))
                 {
                     break;
@@ -47179,7 +47193,14 @@ void gc_heap::sweep_uoh_objects (int gen_num)
         {
             while (o < heap_segment_allocated (seg) && !uoh_object_marked(o, FALSE))
             {
-                o = o + AlignQword (size (o));
+                size_t currentSize = size(o);
+                size_t step = AlignQword(currentSize);
+                if (step == 0)
+                {
+                    o = heap_segment_allocated(seg);
+                    break;
+                }
+                o = o + step;
             }
         }
     }

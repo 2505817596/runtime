@@ -69,6 +69,14 @@ StackFrameIterator::StackFrameIterator(Thread * pThreadToWalk, PInvokeTransition
     STRESS_LOG0(LF_STACKWALK, LL_INFO10000, "----Init---- [ GC ]\n");
     ASSERT(!pThreadToWalk->IsHijacked());
 
+    // MIPS bring-up: if we observe a transient null transition frame during
+    // runtime startup/GC rendezvous, treat it as "top of stack" instead of
+    // dereferencing it.
+    if (pInitialTransitionFrame == nullptr)
+    {
+        pInitialTransitionFrame = TOP_OF_STACK_MARKER;
+    }
+
     if (pInitialTransitionFrame == INTERRUPTED_THREAD_MARKER)
     {
         InternalInit(pThreadToWalk, pThreadToWalk->GetInterruptedContext(), GcStackWalkFlags | ActiveStackFrame);
@@ -729,7 +737,7 @@ void StackFrameIterator::InternalInit(Thread * pThreadToWalk, NATIVE_CONTEXT* pC
     m_RegDisplay.pRax = (PTR_uintptr_t)PTR_TO_REG(pCtx, Eax);
     m_RegDisplay.pRcx = (PTR_uintptr_t)PTR_TO_REG(pCtx, Ecx);
     m_RegDisplay.pRdx = (PTR_uintptr_t)PTR_TO_REG(pCtx, Edx);
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
     m_RegDisplay.pR0 = (PTR_uintptr_t)PTR_TO_REG(pCtx, R0);
     m_RegDisplay.pR1 = (PTR_uintptr_t)PTR_TO_REG(pCtx, R1);
@@ -1147,7 +1155,7 @@ void StackFrameIterator::UnwindFuncletInvokeThunk()
     m_RegDisplay.pRsi = SP++;
     m_RegDisplay.pRbx = SP++;
     m_RegDisplay.pRbp = SP++;
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
     PTR_uint64_t d = (PTR_uint64_t)(m_RegDisplay.SP);
 
@@ -1394,7 +1402,7 @@ public:
         UNREFERENCED_PARAMETER(pRegisterSet);
     }
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
     // Conservative GC reporting must be applied to everything between the base of the
     // ReturnBlock and the top of the StackPassedArgs.
@@ -1575,7 +1583,7 @@ void StackFrameIterator::UnwindUniversalTransitionThunk()
 
 #ifdef TARGET_AMD64
 #define STACK_ALIGN_SIZE 16
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 #define STACK_ALIGN_SIZE 8
 #elif defined(TARGET_ARM64)
 #define STACK_ALIGN_SIZE 16
@@ -1630,7 +1638,7 @@ void StackFrameIterator::UnwindThrowSiteThunk()
     }
 #endif
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
     m_RegDisplay.pR4  = (PTR_uintptr_t)PTR_TO_MEMBER_TADDR(PAL_LIMITED_CONTEXT, pContext, R4);
     m_RegDisplay.pR5  = (PTR_uintptr_t)PTR_TO_MEMBER_TADDR(PAL_LIMITED_CONTEXT, pContext, R5);
     m_RegDisplay.pR6  = (PTR_uintptr_t)PTR_TO_MEMBER_TADDR(PAL_LIMITED_CONTEXT, pContext, R6);

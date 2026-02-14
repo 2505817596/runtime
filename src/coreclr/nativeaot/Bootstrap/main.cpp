@@ -91,10 +91,10 @@ extern "C" char __stop___managedcode;
 static char& __managedcode_a = __start___managedcode;
 static char& __managedcode_z = __stop___managedcode;
 
-extern "C" char __start___unbox;
-extern "C" char __stop___unbox;
-static char& __unbox_a = __start___unbox;
-static char& __unbox_z = __stop___unbox;
+extern "C" char __start___unbox __attribute__((weak));
+extern "C" char __stop___unbox __attribute__((weak));
+static char* __unbox_a = &__start___unbox;
+static char* __unbox_z = &__stop___unbox;
 
 #endif // __APPLE__
 
@@ -199,11 +199,26 @@ static int InitializeRuntime()
 
     void * osModule = PalGetModuleHandleFromPointer((void*)&NATIVEAOT_ENTRYPOINT);
 
+    char* unboxStart = nullptr;
+    char* unboxEnd   = nullptr;
+#if defined(_MSC_VER) || defined(__APPLE__)
+    unboxStart = (char*)&__unbox_a;
+    unboxEnd   = (char*)&__unbox_z;
+#else
+    unboxStart = __unbox_a;
+    unboxEnd   = __unbox_z;
+    if ((unboxStart == nullptr) || (unboxEnd == nullptr) || (unboxEnd < unboxStart))
+    {
+        unboxStart = (char*)&__managedcode_a;
+        unboxEnd   = unboxStart;
+    }
+#endif
+
     // TODO: pass struct with parameters instead of the large signature of RhRegisterOSModule
     if (!RhRegisterOSModule(
         osModule,
         (void*)&__managedcode_a, (uint32_t)((char *)&__managedcode_z - (char*)&__managedcode_a),
-        (void*)&__unbox_a, (uint32_t)((char *)&__unbox_z - (char*)&__unbox_a),
+        (void*)unboxStart, (uint32_t)(unboxEnd - unboxStart),
         (void **)&c_classlibFunctions, _countof(c_classlibFunctions)))
     {
         return -1;

@@ -10,6 +10,7 @@
 #include "PalLimitedContext.h"
 #include "CommonMacros.inl"
 #include "GCMemoryHelpers.inl"
+#include <cstring>
 
 // This function clears a piece of memory in a GC safe way.
 // Object-aligned memory is zeroed with no smaller than pointer-size granularity.
@@ -67,5 +68,11 @@ FCIMPL3(void, RhBulkMoveWithWriteBarrier, uint8_t* pDest, uint8_t* pSrc, size_t 
     {
         InlinedBulkWriteBarrier(pDest, cbDest);
     }
+}
+FCIMPLEND
+
+FCIMPL3(void*, RhMemmove, uint8_t* pDest, uint8_t* pSrc, size_t cbDest)
+{
+    return memmove(pDest, pSrc, cbDest);
 }
 FCIMPLEND

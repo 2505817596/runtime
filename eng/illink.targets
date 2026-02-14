@@ -38,6 +38,13 @@
     <GenerateResourcesSubstitutions Condition="'$(GenerateResourcesSubstitutions)' == '' and '$(StringResourcesPath)' != '' and '$(OmitResources)' != 'true'">true</GenerateResourcesSubstitutions>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- TaskHostFactory can fail to spawn a NET/x64 task host in some cross-build environments.
+         Default to in-proc execution on Core MSBuild, while allowing explicit override. -->
+    <UseTaskHostFactoryForILLinkTasks Condition="'$(UseTaskHostFactoryForILLinkTasks)' == '' and '$(MSBuildRuntimeType)' != 'Core'">true</UseTaskHostFactoryForILLinkTasks>
+    <UseTaskHostFactoryForILLinkTasks Condition="'$(UseTaskHostFactoryForILLinkTasks)' == ''">false</UseTaskHostFactoryForILLinkTasks>
+  </PropertyGroup>
+
    <ItemGroup>
     <!-- ILLink.Descriptors.LibraryBuild.xml files are only used during building the library, not an app. They shouldn't be embedded into the assembly. -->
     <ILLinkDescriptorsLibraryBuildXml Include="$(ILLinkDirectory)ILLink.Descriptors.LibraryBuild.xml"
@@ -102,7 +109,10 @@
   <UsingTask TaskName="CombineLinkerXmlFiles"
              AssemblyFile="$(ILLinkTasksAssembly)"
              TaskFactory="TaskHostFactory"
-             Condition="'$(ILLinkTasksAssembly)' != ''" />
+             Condition="'$(ILLinkTasksAssembly)' != '' and '$(UseTaskHostFactoryForILLinkTasks)' == 'true'" />
+  <UsingTask TaskName="CombineLinkerXmlFiles"
+             AssemblyFile="$(ILLinkTasksAssembly)"
+             Condition="'$(ILLinkTasksAssembly)' != '' and '$(UseTaskHostFactoryForILLinkTasks)' != 'true'" />
   <Target Name="_CombineILLinkDescriptorsXmls"
           Condition="'@(ILLinkDescriptorsXmls)' != ''"
           Inputs="@(ILLinkDescriptorsXmls)"
@@ -198,7 +208,10 @@
   <UsingTask TaskName="ILLink"
              AssemblyFile="$(ILLinkTasksAssembly)"
              TaskFactory="TaskHostFactory"
-             Condition="'$(ILLinkTasksAssembly)' != ''" />
+             Condition="'$(ILLinkTasksAssembly)' != '' and '$(UseTaskHostFactoryForILLinkTasks)' == 'true'" />
+  <UsingTask TaskName="ILLink"
+             AssemblyFile="$(ILLinkTasksAssembly)"
+             Condition="'$(ILLinkTasksAssembly)' != '' and '$(UseTaskHostFactoryForILLinkTasks)' != 'true'" />
   <Target Name="ILLinkTrimAssembly"
           Condition="'$(ILLinkTrimAssembly)' == 'true'"
           DependsOnTargets="PrepareForAssembliesTrim">

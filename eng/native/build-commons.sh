@@ -258,7 +258,7 @@ usage()
     echo ""
     echo "Common Options:"
     echo ""
-    echo "BuildArch can be: -arm, -armv6, -armel, -arm64, -loongarch64, -riscv64, -s390x, -ppc64le, x64, x86, -wasm"
+    echo "BuildArch can be: -arm, -armv6, -armel, -arm64, -loongarch64, -mips, -mips64, -riscv64, -s390x, -ppc64le, x64, x86, -wasm"
     echo "BuildType can be: -debug, -checked, -release"
     echo "-os: target OS (defaults to running OS)"
     echo "-bindir: output directory (defaults to $__ProjectRoot/artifacts)"
@@ -451,6 +451,14 @@ while :; do
 
         loongarch64|-loongarch64)
             __TargetArch=loongarch64
+            ;;
+
+        mips|-mips)
+            __TargetArch=mips
+            ;;
+
+        mips64|-mips64)
+            __TargetArch=mips64
             ;;
 
         riscv64|-riscv64)

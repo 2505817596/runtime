@@ -178,6 +178,8 @@ namespace ILCompiler.ObjectWriter
             Utf8String symbolName,
             long addend)
         {
+            bool isBigEndianTarget = _nodeFactory.Target.Architecture is TargetArchitecture.MIPS;
+
             if (_nodeFactory.Target.IsWasm)
             {
                 // TODO-WASM: Implement or resolve relocations
@@ -218,7 +220,7 @@ namespace ILCompiler.ObjectWriter
                     };
 
                     adjustedAddend += definedSymbol.Value & ~maskThumbBitOut;
-                    adjustedAddend += Relocation.ReadValue(relocType, (void*)pData);
+                    adjustedAddend += Relocation.ReadValue(relocType, (void*)pData, isBigEndianTarget);
                     adjustedAddend |= definedSymbol.Value & maskThumbBitIn;
                     adjustedAddend -= offset;
 
@@ -228,7 +230,7 @@ namespace ILCompiler.ObjectWriter
                     }
                     else
                     {
-                        Relocation.WriteValue(relocType, (void*)pData, adjustedAddend);
+                        Relocation.WriteValue(relocType, (void*)pData, adjustedAddend, isBigEndianTarget);
                     }
                 }
             }
@@ -237,7 +239,7 @@ namespace ILCompiler.ObjectWriter
             {
                 fixed (byte* pData = data)
                 {
-                    Relocation.WriteValue(relocType, (void*)pData, definedSymbol.Size);
+                    Relocation.WriteValue(relocType, (void*)pData, definedSymbol.Size, isBigEndianTarget);
                 }
             }
             else

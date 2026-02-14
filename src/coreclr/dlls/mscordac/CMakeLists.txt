@@ -133,13 +133,39 @@ endif(CLR_CMAKE_HOST_UNIX)
 # IMPORTANT! Please do not rearrange the order of the libraries. The linker on Linux is
 # order dependent and changing the order can result in undefined symbols in the shared
 # library.
+if(CMAKE_VERSION VERSION_LESS "3.24")
+    set(COREDAC_LINK_GROUP_1
+        -Wl,--start-group
+        cee_dac
+        cordbee_dac
+        daccess
+        -Wl,--end-group
+    )
+
+    set(COREDAC_LINK_GROUP_2
+        -Wl,--start-group
+        mdcompiler_dac
+        mdruntime_dac
+        mdruntimerw_dac
+        -Wl,--end-group
+    )
+else()
+    set(COREDAC_LINK_GROUP_1
+        $<LINK_GROUP:RESCAN,cee_dac,cordbee_dac,daccess>
+    )
+
+    set(COREDAC_LINK_GROUP_2
+        $<LINK_GROUP:RESCAN,mdcompiler_dac,mdruntime_dac,mdruntimerw_dac>
+    )
+endif()
+
 set(COREDAC_LIBRARIES
     corguids
     # These libraries have circular dependencies and must be grouped together
-    $<LINK_GROUP:RESCAN,cee_dac,cordbee_dac,daccess>
+    ${COREDAC_LINK_GROUP_1}
     unwinder_dac
     dbgutil
-    $<LINK_GROUP:RESCAN,mdcompiler_dac,mdruntime_dac,mdruntimerw_dac>
+    ${COREDAC_LINK_GROUP_2}
     utilcode_dac
 )
 

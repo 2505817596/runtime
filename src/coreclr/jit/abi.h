@@ -289,6 +289,27 @@ public:
                                    WellKnownArg wellKnownParam);
 };
 
+class Mips32Classifier
+{
+    const ClassifierInfo& m_info;
+    RegisterQueue         m_intRegs;
+    RegisterQueue         m_floatRegs;
+    unsigned              m_stackArgSize = MIN_ARG_AREA_FOR_CALL;
+
+public:
+    Mips32Classifier(const ClassifierInfo& info);
+
+    unsigned StackSize()
+    {
+        return roundUp(m_stackArgSize, TARGET_POINTER_SIZE);
+    }
+
+    ABIPassingInformation Classify(Compiler*    comp,
+                                   var_types    type,
+                                   ClassLayout* structLayout,
+                                   WellKnownArg wellKnownParam);
+};
+
 class RiscV64Classifier
 {
     const ClassifierInfo& m_info;
@@ -359,6 +380,8 @@ typedef SysVX64Classifier PlatformClassifier;
 typedef Arm64Classifier PlatformClassifier;
 #elif defined(TARGET_ARM)
 typedef Arm32Classifier PlatformClassifier;
+#elif defined(TARGET_MIPS)
+typedef Mips32Classifier PlatformClassifier;
 #elif defined(TARGET_RISCV64)
 typedef RiscV64Classifier PlatformClassifier;
 #elif defined(TARGET_LOONGARCH64)

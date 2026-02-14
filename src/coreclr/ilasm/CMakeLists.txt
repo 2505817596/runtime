@@ -78,11 +78,25 @@ add_executable_clr(ilasm
   ${ILASM_RESOURCES}
 )
 
+if(CMAKE_VERSION VERSION_LESS "3.24")
+  set(ILASM_METADATA_LIBRARIES
+    -Wl,--start-group
+    mdcompiler_ppdb
+    mdruntime_ppdb
+    mdruntimerw_ppdb
+    -Wl,--end-group
+  )
+else()
+  set(ILASM_METADATA_LIBRARIES
+    $<LINK_GROUP:RESCAN,mdcompiler_ppdb,mdruntime_ppdb,mdruntimerw_ppdb>
+  )
+endif()
+
 set(ILASM_LINK_LIBRARIES
   utilcodestaticnohost
   mscorpe
   # libraries that have circular references
-  $<LINK_GROUP:RESCAN,mdcompiler_ppdb,mdruntime_ppdb,mdruntimerw_ppdb>
+  ${ILASM_METADATA_LIBRARIES}
   ceefgen
   corguids
 )

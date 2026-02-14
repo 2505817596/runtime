@@ -26,8 +26,12 @@ namespace Internal.Runtime
 
         public T? TryAllocateObject<T>() where T : class
         {
+#if TARGET_MIPS
+            return null;
+#else
             MethodTable* pMT = MethodTable.Of<T>();
             return Unsafe.As<T>(TryAllocateObject(pMT, pMT->BaseSize));
+#endif
         }
 
         private object? TryAllocateObject(MethodTable* type, nuint objectSize)

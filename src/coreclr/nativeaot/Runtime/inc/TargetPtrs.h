@@ -9,7 +9,11 @@ typedef uint64_t UIntTarget;
 typedef uint32_t UIntTarget;
 #elif defined(TARGET_ARM)
 typedef uint32_t UIntTarget;
+#elif defined(TARGET_MIPS)
+typedef uint32_t UIntTarget;
 #elif defined(TARGET_ARM64)
+typedef uint64_t UIntTarget;
+#elif defined(TARGET_MIPS64)
 typedef uint64_t UIntTarget;
 #elif defined(TARGET_WASM)
 typedef uint32_t UIntTarget;

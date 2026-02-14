@@ -269,7 +269,9 @@ public:
 
     uint16_t RawGetComponentSize()
     {
-        return m_usComponentSize;
+        // The component size is encoded in the low 16 bits of m_uFlags.
+        // Reading the aliased uint16_t field is endianness-sensitive.
+        return (uint16_t)(m_uFlags & 0xFFFF);
     }
 
     uint16_t GetComponentSize()

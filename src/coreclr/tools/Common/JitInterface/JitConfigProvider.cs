@@ -146,6 +146,7 @@ namespace Internal.JitInterface
                 TargetArchitecture.X64 => "x64",
                 TargetArchitecture.ARM => "arm",
                 TargetArchitecture.ARM64 => "arm64",
+                TargetArchitecture.MIPS => "mips",
                 TargetArchitecture.Wasm32 => "wasm",
                 TargetArchitecture.LoongArch64 => "loongarch64",
                 TargetArchitecture.RiscV64 => "riscv64",
@@ -153,7 +154,7 @@ namespace Internal.JitInterface
             };
 
             string targetOSComponent;
-            if (target.Architecture is TargetArchitecture.ARM64 or TargetArchitecture.ARM || target.IsWasm)
+            if (target.Architecture is TargetArchitecture.ARM64 or TargetArchitecture.ARM or TargetArchitecture.MIPS || target.IsWasm)
             {
                 targetOSComponent = "universal";
             }

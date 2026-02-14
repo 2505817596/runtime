@@ -87,6 +87,10 @@ namespace ILCompiler
                 if (!potentialType.Namespace.SequenceEqual("System.Runtime.Intrinsics.Arm"u8))
                     return "";
             }
+            else if (architecture is TargetArchitecture.MIPS)
+            {
+                return "";
+            }
             else if (architecture is TargetArchitecture.LoongArch64)
             {
                 return "";
@@ -143,6 +147,10 @@ namespace ILCompiler
                 }
             }
             else if (_targetArchitecture == TargetArchitecture.ARM)
+            {
+                return SimdVectorLength.None;
+            }
+            else if (_targetArchitecture == TargetArchitecture.MIPS)
             {
                 return SimdVectorLength.None;
             }

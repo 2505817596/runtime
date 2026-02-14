@@ -1011,7 +1011,7 @@ GenTree* DecomposeLongs::DecomposeNeg(LIR::Use& use)
 
     loResult->gtFlags |= GTF_SET_FLAGS;
 
-#elif defined(TARGET_ARM)
+#elif defined(TARGET_ARM) || defined(TARGET_MIPS)
 
     // We tend to use "movs" to load zero to a register, and that sets the flags, so put the
     // zero before the loResult, which is setting the flags needed by GT_SUB_HI.
